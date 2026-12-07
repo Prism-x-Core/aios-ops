@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { ProvenanceBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { ProvenanceBadge, StatCard, LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import { ConfirmActionModal } from "@/components/ops/Dialogs";
 import type { KillSwitch } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
@@ -20,6 +22,8 @@ export default function KillSwitchesPage() {
     queryKey: ["kill-switches", ctx.mockForce],
     queryFn: () => opsFetch<{ items: KillSwitch[] }>("/kill-switches", ctx),
   });
+  const items = q.data?.items ?? [];
+  const pg = useTablePagination(items, 10);
 
   const mut = useMutation({
     mutationFn: (vars: { key: string; enabled: boolean; reason: string }) =>
@@ -35,6 +39,20 @@ export default function KillSwitchesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const activeCount = items.filter((ks) => ks.enabled).length;
+  const standbyCount = items.length - activeCount;
+  const ttlCount = items.filter((ks) => Boolean(ks.ttlRemainingSec)).length;
+  const scopeDist = Object.entries(
+    items.reduce<Record<string, number>>((acc, ks) => {
+      acc[ks.scope] = (acc[ks.scope] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).map(([name, value], i) => ({
+    name,
+    value,
+    color: [CHART_COLORS.danger, CHART_COLORS.amber, CHART_COLORS.cyan, CHART_COLORS.violet][i % 4],
+  }));
+
   return (
     <div className="space-y-6">
       <OpsPageHeader
@@ -42,11 +60,32 @@ export default function KillSwitchesPage() {
         title="Kill Switches"
         description="Emergency actuation halts across global, region, plan-tier, and tenant scopes."
         actions={
-          <span className="inline-flex items-center gap-2 font-mono text-xs text-sem-info">
+          <span className="inline-flex items-center gap-2 font-mono text-xs text-sky-300">
             Propagation &lt; 50 ms <ProvenanceBadge provenance="target" />
           </span>
         }
       />
+
+      {!q.isLoading && !q.isError && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Active Halts (ON)"
+              value={activeCount}
+              badge="LIVE HALT"
+              sub="Actuation paths blocked"
+              accent={activeCount > 0 ? "danger" : "neon"}
+            />
+            <StatCard label="Standby Safe (OFF)" value={standbyCount} badge="NOMINAL" sub="Normal routing active" accent="neon" />
+            <StatCard label="TTL Auto-Expiry" value={ttlCount} badge="BOUNDED" sub="Auto-revert timers" accent="amber" />
+            <StatCard label="Scopes Covered" value={scopeDist.length} badge="BLAST RADIUS" sub="Global / region / tier" accent="cyan" />
+          </div>
+
+          <OpsPanel title="Kill Switches by Scope" accent="danger">
+            <OpsBarChart data={scopeDist} height={155} />
+          </OpsPanel>
+        </>
+      )}
 
       {q.isLoading ? (
         <LoadingState rows={6} />
@@ -67,21 +106,28 @@ export default function KillSwitchesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(q.data?.items ?? []).map((ks) => (
+              {pg.paginated.map((ks) => (
                 <tr key={ks.key} className="hover:bg-surface-2">
                   <td className="px-3 py-2 font-mono font-semibold text-white">{ks.key}</td>
                   <td className="px-3 py-2 text-ink-muted">{ks.effect}</td>
-                  <td className="px-3 py-2 font-mono text-ink-muted">{ks.scope}</td>
+                  <td className="px-3 py-2 font-mono">
+                    <span className="rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-medium uppercase text-sky-300">
+                      {ks.scope}
+                    </span>
+                  </td>
                   <td className="px-3 py-2">
                     <span
-                      className={`inline-flex rounded px-2 py-0.5 font-mono text-[11px] font-bold ${
-                        ks.enabled ? "bg-sem-danger text-white" : "bg-surface-3 text-ink-muted"
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        ks.enabled
+                          ? "border-sem-danger/70 bg-sem-danger/20 text-sem-danger shadow-[0_0_10px_rgba(255,77,79,0.2)]"
+                          : "border-neon/40 bg-neon/10 text-neon"
                       }`}
                     >
+                      <span className={`h-1.5 w-1.5 rounded-full ${ks.enabled ? "animate-pulse bg-sem-danger" : "bg-neon"}`} />
                       {ks.enabled ? "ON" : "OFF"}
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono text-ink-muted">
+                  <td className="px-3 py-2 font-mono text-amber-300">
                     {ks.ttlRemainingSec ? `${ks.ttlRemainingSec}s` : "—"}
                   </td>
                   <td className="px-3 py-2 font-mono text-[11px] text-ink-muted">
@@ -93,7 +139,7 @@ export default function KillSwitchesPage() {
                       disabled={!canKill}
                       title={!canKill ? "Requires ops_sre" : `Toggle ${ks.key}`}
                       onClick={() => setSelected(ks)}
-                      className="ops-btn-secondary h-7 px-2.5 font-mono"
+                      className={`${ks.enabled ? "ops-btn-secondary" : "ops-btn-danger"} h-7 px-2.5 font-mono`}
                     >
                       Flip {ks.enabled ? "OFF" : "ON"}
                     </button>
@@ -102,6 +148,16 @@ export default function KillSwitchesPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            total={pg.total}
+            start={pg.start}
+            end={pg.end}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
         </div>
       )}
 

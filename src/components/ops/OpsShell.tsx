@@ -248,24 +248,29 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Header */}
-          <header className="sticky top-0 z-30 flex min-h-[56px] flex-wrap items-center justify-between gap-3 border-b border-border-strong bg-[#09100C]/95 px-5 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.42)] backdrop-blur-md">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="hidden items-center gap-1.5 font-mono text-xs text-ink-muted md:flex">
-                <span>OPS</span>
+          <header className="sticky top-0 z-30 flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-b border-border-strong bg-[#080F0B]/95 px-6 py-2.5 shadow-[0_6px_24px_rgba(0,0,0,0.45)] backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="hidden items-center gap-2 font-mono text-xs text-ink-muted md:flex">
+                <span className="text-[11px] uppercase tracking-wider text-ink-faint">Ops</span>
                 <span className="text-ink-faint">/</span>
-                <span className="rounded border border-border-strong bg-surface-2 px-2.5 py-0.5 font-medium text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-2 px-3 py-1 font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-neon shadow-[0_0_6px_#00FF6A]" />
                   {activeRoute?.label ?? "Detail"}
                 </span>
               </div>
 
+              <div className="hidden h-5 w-px bg-border-strong md:block" />
+
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="flex h-8 items-center gap-2 rounded-ops border border-border-strong bg-surface-2 px-3 text-xs text-ink-muted shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] transition-colors hover:border-neon/60 hover:text-white"
+                className="flex h-8 min-w-[200px] items-center justify-between gap-3 rounded-ops border border-border-strong bg-surface-1 px-3 text-xs text-ink-muted shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors hover:border-neon/60 hover:text-white"
               >
-                <Search className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Search or jump…</span>
-                <kbd className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 text-neon/80" />
+                  <span className="hidden sm:inline">Search tenants, incidents, routes…</span>
+                </span>
+                <kbd className="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
                   Ctrl K
                 </kbd>
               </button>
@@ -285,7 +290,11 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setPollingPaused(!pollingPaused)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-border-strong bg-surface-2 px-2.5 font-mono text-xs text-ink hover:border-neon/50"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-mono text-[11px] font-medium transition-colors ${
+                  pollingPaused
+                    ? "border-border-strong bg-surface-2 text-ink-muted hover:text-white"
+                    : "border-neon/40 bg-neon/10 text-neon hover:border-neon/70"
+                }`}
                 title={pollingPaused ? "Resume 15s polling" : "Pause live polling"}
               >
                 <span className={`h-2 w-2 rounded-full ${pollingPaused ? "bg-ink-faint" : "animate-pulse bg-neon"}`} />
@@ -294,19 +303,19 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
                 title="Mock Data · Surface 3 · Internal · not for customers"
-                className="hidden items-center gap-1.5 rounded-ops border border-neon/35 bg-neon/10 px-2.5 py-1 font-mono text-[11px] font-medium text-neon xl:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300 xl:inline-flex"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-neon" />
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                 MOCK · S3
               </span>
 
               <Link
                 href="/incidents/INC-1042"
                 title="Provider outage on cloud.frontier slot (cloud_tier3 kill switch ON)"
-                className="inline-flex h-8 items-center gap-2 rounded-ops border border-orange-500/45 bg-orange-950/50 px-2.5 font-mono text-[11px] text-orange-200 transition-colors hover:border-orange-400 hover:bg-orange-950/70"
+                className="inline-flex h-8 items-center gap-2 rounded-full border border-orange-500/45 bg-orange-950/50 px-3 font-mono text-[11px] text-orange-200 transition-colors hover:border-orange-400 hover:bg-orange-950/70"
               >
                 <span className="h-2 w-2 animate-pulse rounded-full bg-orange-400" />
                 <span className="font-semibold text-orange-300">SEV2</span>
@@ -325,7 +334,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                     value={ticket}
                     onChange={(e) => setTicket(e.target.value)}
                     placeholder="INC-1042"
-                    className="h-8 w-28 rounded-ops border border-neon bg-surface-2 px-2 font-mono text-xs text-ink"
+                    className="h-8 w-28 rounded-ops border border-neon bg-surface-2 px-2.5 font-mono text-xs text-ink"
                     autoFocus
                     onBlur={() => setEditingTicket(false)}
                   />
@@ -334,7 +343,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setEditingTicket(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-border-strong bg-surface-2 px-2.5 font-mono text-xs text-ink hover:border-neon/50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-border-strong bg-surface-2 px-2.5 font-mono text-xs text-ink transition-colors hover:border-neon/60 hover:text-white"
                   title="Working-under-ticket ID (X-Ops-Ticket)"
                 >
                   <Ticket className="h-3.5 w-3.5 text-neon" />
@@ -353,24 +362,40 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
           <main className="mx-auto w-full max-w-[1600px] flex-1 p-5 sm:p-6">{children}</main>
 
           {/* Ops Status Footer */}
-          <footer className="border-t border-border-strong bg-[#090F0B] px-5 py-2.5 pr-28 font-mono text-[11px] text-ink-muted">
-            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+          <footer className="border-t border-border-strong bg-[#080E0A] px-6 py-3.5 pr-28 font-mono text-[11px] text-ink-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-semibold text-white">
+                <span className="inline-flex items-center gap-2 font-semibold text-white">
+                  <span className="h-1.5 w-1.5 rounded-full bg-neon shadow-[0_0_6px_#00FF6A]" />
                   PRISM<span className="text-neon">X</span> · OPS
                 </span>
-                <span className="text-ink-faint">|</span>
-                <span>@aios/contracts 0.4.2</span>
-                <span className="text-ink-faint">|</span>
-                <span className="text-neon">MODE: MOCK</span>
-                <span className="text-ink-faint">|</span>
-                <span>REGION: {region.toUpperCase()}</span>
+                <span className="rounded-full border border-border-strong bg-surface-2 px-2.5 py-0.5 text-[10px] text-ink-muted">
+                  @aios/contracts 0.4.2
+                </span>
+                <span className="rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
+                  SURFACE 3 · MOCK
+                </span>
+                <span className="rounded-full border border-violet-400/35 bg-violet-500/10 px-2.5 py-0.5 text-[10px] font-medium text-violet-300">
+                  REGION: {region.toUpperCase()}
+                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-ink-faint">
-                <span>Ctrl+K Command Palette</span>
-                <span>·</span>
+
+              <div className="flex flex-wrap items-center gap-4 text-ink-faint">
+                <Link href="/incidents" className="transition-colors hover:text-white">
+                  Incidents
+                </Link>
+                <Link href="/kill-switches" className="transition-colors hover:text-white">
+                  Kill Switches
+                </Link>
+                <Link href="/security" className="transition-colors hover:text-white">
+                  Audit Log
+                </Link>
+                <Link href="/privacy" className="transition-colors hover:text-white">
+                  Privacy
+                </Link>
+                <span className="hidden text-border-strong sm:inline">|</span>
                 <span className="text-ink-muted">
-                  Staff: {persona.name} ({persona.role})
+                  {persona.name} <span className="text-neon">({persona.role})</span>
                 </span>
               </div>
             </div>
