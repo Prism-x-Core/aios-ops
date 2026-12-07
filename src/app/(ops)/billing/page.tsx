@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
-import { PlanBadge, ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
-import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { PlanBadge, ProvenanceBadge, StatusBadge, StatCard, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
 import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { Subscription } from "@/lib/contracts/schemas";
 
@@ -14,9 +15,20 @@ export default function BillingPage() {
     queryKey: ["billing-subs", ctx.mockForce],
     queryFn: () => opsFetch<{ items: Subscription[] }>("/billing/subscriptions", ctx),
   });
-  const pg = useTablePagination(q.data?.items ?? [], 10);
+  const items = q.data?.items ?? [];
+  const pg = useTablePagination(items, 10);
 
   if (q.isLoading) return <LoadingState rows={8} />;
+
+  const totalMrr = items.reduce((s, x) => s + x.mrrUsd, 0);
+  const activeCount = items.filter((x) => x.status === "active").length;
+  const pastDueCount = items.filter((x) => x.status === "past_due").length;
+
+  const mrrByPlan = [
+    { name: "Mesh $19", value: items.filter((x) => x.plan === "personal_mesh").reduce((s, x) => s + x.mrrUsd, 0), color: CHART_COLORS.cyan },
+    { name: "Pro $49", value: items.filter((x) => x.plan === "autonomous_pro").reduce((s, x) => s + x.mrrUsd, 0), color: CHART_COLORS.neon },
+    { name: "Team $99", value: items.filter((x) => x.plan === "team_workspace").reduce((s, x) => s + x.mrrUsd, 0), color: CHART_COLORS.violet },
+  ];
 
   return (
     <div className="space-y-5">
@@ -25,11 +37,22 @@ export default function BillingPage() {
         title="Billing & Subscriptions"
         description="Stripe mirror — capability plans only."
         actions={
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-sem-info">
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-sky-300">
             Entitlement propagation &lt;100 ms <ProvenanceBadge provenance="target" />
           </span>
         }
       />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Tracked MRR" value={`$${totalMrr.toLocaleString()}`} badge="REVENUE" sub="Recurring capability plans" accent="neon" />
+        <StatCard label="Subscriptions" value={items.length} badge="STRIPE" sub="Mirrored ledger rows" accent="cyan" />
+        <StatCard label="Active Paid" value={activeCount} badge="HEALTHY" sub="Entitlements synced" accent="violet" />
+        <StatCard label="Past Due" value={pastDueCount} badge="DUNNING" sub="Grace / retry state" accent={pastDueCount > 0 ? "danger" : "amber"} />
+      </div>
+
+      <OpsPanel title="Monthly Recurring Revenue by Plan ($ USD)" accent="cyan">
+        <OpsBarChart data={mrrByPlan} height={165} unit="USD" />
+      </OpsPanel>
 
       <div className="ops-table-shell">
         <table className="w-full text-left text-xs">
@@ -50,9 +73,7 @@ export default function BillingPage() {
                 <td className="px-3 py-2 font-mono text-ink">{s.id}</td>
                 <td className="px-3 py-2 font-mono text-neon">{s.tenantId}</td>
                 <td className="px-3 py-2"><PlanBadge plan={s.plan} /></td>
-                <td className={`px-3 py-2 font-mono ${s.status === "past_due" ? "text-sem-danger" : "text-ink"}`}>
-                  {s.status}
-                </td>
+                <td className="px-3 py-2 font-mono"><StatusBadge status={s.status} /></td>
                 <td className="px-3 py-2 font-mono text-ink-muted">{s.cycle}</td>
                 <td className="px-3 py-2 font-mono text-ink-muted">{s.channel}</td>
                 <td className="px-3 py-2 font-mono text-ink">${s.mrrUsd}</td>

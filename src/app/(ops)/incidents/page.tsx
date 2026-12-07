@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { SeverityBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { SeverityBadge, StatusBadge, StatCard, LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
 import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { Incident } from "@/lib/contracts/schemas";
@@ -22,7 +22,8 @@ export default function IncidentsPage() {
     queryKey: ["incidents", ctx.mockForce],
     queryFn: () => opsFetch<{ items: Incident[] }>("/incidents", ctx),
   });
-  const pg = useTablePagination(q.data?.items ?? [], 10);
+  const items = q.data?.items ?? [];
+  const pg = useTablePagination(items, 10);
 
   const openMut = useMutation({
     mutationFn: () =>
@@ -45,6 +46,33 @@ export default function IncidentsPage() {
         title="Incidents & Runbooks"
         description="SEV1–SEV4 fleet incident tracker and interactive OPS_RUNBOOK checklists."
       />
+
+      {!q.isLoading && !q.isError && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Total Incidents" value={items.length} badge="TRACKED" sub="Active + historical log" accent="cyan" />
+          <StatCard
+            label="SEV1 / SEV2 Critical"
+            value={items.filter((i) => i.severity === "SEV1" || i.severity === "SEV2").length}
+            badge="P0/P1"
+            sub="Immediate response SLA"
+            accent="danger"
+          />
+          <StatCard
+            label="Investigating / Mitigated"
+            value={items.filter((i) => i.status === "mitigated" || i.status === "investigating").length}
+            badge="IN FLIGHT"
+            sub="Active mitigation"
+            accent="amber"
+          />
+          <StatCard
+            label="Resolved"
+            value={items.filter((i) => i.status === "resolved").length}
+            badge="CLOSED"
+            sub="Postmortem linked"
+            accent="neon"
+          />
+        </div>
+      )}
 
       <form
         onSubmit={(e) => {
@@ -106,7 +134,7 @@ export default function IncidentsPage() {
                     </Link>
                   </td>
                   <td className="px-3 py-2"><SeverityBadge severity={inc.severity} /></td>
-                  <td className="px-3 py-2 font-mono text-white">{inc.status}</td>
+                  <td className="px-3 py-2 font-mono text-white"><StatusBadge status={inc.status} /></td>
                   <td className="px-3 py-2 text-ink">{inc.title}</td>
                   <td className="px-3 py-2 text-ink-muted">{inc.commander}</td>
                   <td className="px-3 py-2 font-mono text-[11px] text-ink-muted">{inc.affectedScope}</td>

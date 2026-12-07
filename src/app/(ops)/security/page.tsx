@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { LoadingState, ErrorState } from "@/components/ops/Badges";
-import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { LoadingState, ErrorState, StatCard, StatusBadge } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
 import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { BreakGlassRequest, OpsAuditEntry } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
@@ -38,6 +39,21 @@ export default function SecurityPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const auditItems = auditQ.data?.items ?? [];
+  const bgItems = bgQ.data?.items ?? [];
+  const allowedCount = auditItems.filter((e) => e.result.toLowerCase().includes("allow") || e.result.toLowerCase().includes("ok")).length;
+
+  const roleDist = Object.entries(
+    auditItems.reduce<Record<string, number>>((acc, e) => {
+      acc[e.role] = (acc[e.role] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).map(([name, value], i) => ({
+    name,
+    value,
+    color: [CHART_COLORS.neon, CHART_COLORS.cyan, CHART_COLORS.violet, CHART_COLORS.amber][i % 4],
+  }));
+
   return (
     <div className="space-y-5">
       <OpsPageHeader
@@ -45,11 +61,24 @@ export default function SecurityPage() {
         title="Security & Compliance"
         description="Append-only Ops Audit Log, dual-control Break-Glass queue, and COMPLIANCE §6 launch checklist."
         actions={
-          <span className="rounded-ops border border-neon/40 bg-neon-deep/40 px-2.5 py-1 font-mono text-xs text-neon">
+          <span className="rounded-full border border-neon/45 bg-neon/10 px-3 py-1 font-mono text-xs font-medium text-neon">
             append-only ✓
           </span>
         }
       />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Audit Log Entries" value={auditItems.length} badge="IMMUTABLE" sub="Append-only ledger" accent="neon" />
+        <StatCard label="Allowed Actions" value={allowedCount} badge="RBAC OK" sub="Policy verified" accent="cyan" />
+        <StatCard label="Break-Glass Requests" value={bgItems.length} badge="2-PERSON" sub="Dual-control queue" accent="amber" />
+        <StatCard label="Active Staff Roles" value={roleDist.length} badge="LEAST PRIV" sub="Scoped permissions" accent="violet" />
+      </div>
+
+      {roleDist.length > 0 && (
+        <OpsPanel title="Audit Activity by Staff Role" accent="violet">
+          <OpsBarChart data={roleDist} height={155} />
+        </OpsPanel>
+      )}
 
       <div className="flex gap-2 border-b border-border pb-2 font-mono text-xs">
         <button
@@ -103,7 +132,7 @@ export default function SecurityPage() {
                     <td className="px-3 py-1.5 font-mono text-ink">{e.action}</td>
                     <td className="px-3 py-1.5 font-mono text-ink-muted">{e.target}</td>
                     <td className="px-3 py-1.5 font-mono text-ink-muted">{e.ticket ?? "—"}</td>
-                    <td className="px-3 py-1.5 font-mono text-neon">{e.result}</td>
+                    <td className="px-3 py-1.5 font-mono"><StatusBadge status={e.result} /></td>
                   </tr>
                 ))}
               </tbody>

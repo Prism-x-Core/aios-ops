@@ -3,8 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { RiskBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
-import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { RiskBadge, StatusBadge, StatCard, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
 import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { SafetyQueueItem } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
@@ -18,7 +19,8 @@ export default function SafetyPage() {
     queryKey: ["safety-queue", ctx.mockForce],
     queryFn: () => opsFetch<{ items: SafetyQueueItem[] }>("/safety/queue", ctx),
   });
-  const pg = useTablePagination(q.data?.items ?? [], 10);
+  const items = q.data?.items ?? [];
+  const pg = useTablePagination(items, 10);
 
   const resolveMut = useMutation({
     mutationFn: (vars: { id: string; decision: "allow" | "block" | "need_more" }) =>
@@ -33,6 +35,17 @@ export default function SafetyPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const pendingCount = items.filter((x) => x.status === "pending").length;
+  const highRiskCount = items.filter((x) => x.riskLevel === "level_3_high").length;
+  const taintedCount = items.filter((x) => x.isTainted).length;
+
+  const riskDist = [
+    { name: "L0 Benign", value: items.filter((x) => x.riskLevel === "level_0_benign").length, color: CHART_COLORS.neon },
+    { name: "L1 Low", value: items.filter((x) => x.riskLevel === "level_1_low").length, color: CHART_COLORS.cyan },
+    { name: "L2 Med", value: items.filter((x) => x.riskLevel === "level_2_medium").length, color: CHART_COLORS.amber },
+    { name: "L3 High", value: items.filter((x) => x.riskLevel === "level_3_high").length, color: CHART_COLORS.danger },
+  ];
+
   return (
     <div className="space-y-5">
       <OpsPageHeader
@@ -40,6 +53,21 @@ export default function SafetyPage() {
         title="Trust & Safety Queue"
         description="Resolving a queue item never executes or approves the underlying user action. Manual Trust Gate override is forbidden."
       />
+
+      {!q.isLoading && !q.isError && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Queue Volume" value={items.length} badge="TRIAGE" sub="Safety review items" accent="cyan" />
+            <StatCard label="Pending Review" value={pendingCount} badge="OPEN" sub="Awaiting ops_trust decision" accent="amber" />
+            <StatCard label="High Risk (L3)" value={highRiskCount} badge="CRITICAL" sub="Trust Gate escalated" accent={highRiskCount > 0 ? "danger" : "neon"} />
+            <StatCard label="Tainted Contexts" value={taintedCount} badge="ISOLATED" sub="Untrusted prompt origin" accent="violet" />
+          </div>
+
+          <OpsPanel title="Queue Distribution by Risk Level" accent="warn">
+            <OpsBarChart data={riskDist} height={160} />
+          </OpsPanel>
+        </>
+      )}
 
       {q.isLoading ? (
         <LoadingState rows={6} />
@@ -69,7 +97,7 @@ export default function SafetyPage() {
                   <td className="px-3 py-2 font-mono text-ink">{item.actionType}</td>
                   <td className="px-3 py-2"><RiskBadge risk={item.riskLevel} /></td>
                   <td className="px-3 py-2 font-mono">{item.isTainted ? "YES" : "no"}</td>
-                  <td className="px-3 py-2 font-mono text-ink-muted">{item.status}</td>
+                  <td className="px-3 py-2 font-mono text-ink-muted"><StatusBadge status={item.status} /></td>
                   <td className="px-3 py-2 text-right">
                     <div className="inline-flex gap-1">
                       {(["allow", "block", "need_more"] as const).map((d) => (

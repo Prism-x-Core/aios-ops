@@ -3,8 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { LoadingState } from "@/components/ops/Badges";
-import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { LoadingState, StatCard, StatusBadge } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
 import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { WorkerJob } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
@@ -18,7 +19,8 @@ export default function WorkersPage() {
     queryKey: ["worker-jobs", ctx.mockForce],
     queryFn: () => opsFetch<{ items: WorkerJob[] }>("/workers/jobs", ctx),
   });
-  const pg = useTablePagination(q.data?.items ?? [], 10);
+  const items = q.data?.items ?? [];
+  const pg = useTablePagination(items, 10);
 
   const mut = useMutation({
     mutationFn: (vars: { id: string; op: "replay" | "terminate" }) =>
@@ -32,6 +34,21 @@ export default function WorkersPage() {
 
   if (q.isLoading) return <LoadingState rows={8} />;
 
+  const runningCount = items.filter((j) => j.status === "running" || j.status === "paused_for_approval").length;
+  const stuckOrFailed = items.filter((j) => j.status === "stuck" || j.status === "failed").length;
+  const avgStep = items.length ? (items.reduce((s, j) => s + j.agentStep, 0) / items.length).toFixed(1) : "0";
+
+  const queueDist = Object.entries(
+    items.reduce<Record<string, number>>((acc, j) => {
+      acc[j.queue] = (acc[j.queue] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).map(([name, value], i) => ({
+    name,
+    value,
+    color: [CHART_COLORS.neon, CHART_COLORS.cyan, CHART_COLORS.violet, CHART_COLORS.amber][i % 4],
+  }));
+
   return (
     <div className="space-y-5">
       <OpsPageHeader
@@ -39,6 +56,17 @@ export default function WorkersPage() {
         title="Worker & Temporal Queues"
         description="6 bulkhead queues (aios-comms, aios-main, aios-memory, aios-mesh, aios-browser, aios-evals). Max agent step cap: 5."
       />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Total Jobs" value={items.length} badge="TEMPORAL" sub="Across 6 bulkheads" accent="neon" />
+        <StatCard label="Running / Queued" value={runningCount} badge="ACTIVE" sub="In-flight executions" accent="cyan" />
+        <StatCard label="Stuck / Failed" value={stuckOrFailed} badge="ALERT" sub="Needs replay or kill" accent={stuckOrFailed > 0 ? "danger" : "neon"} />
+        <StatCard label="Avg Agent Step" value={`${avgStep} / 5`} badge="CAP 5" sub="Bounded loop safety" accent="violet" />
+      </div>
+
+      <OpsPanel title="Bulkhead Queue Load" accent="cyan">
+        <OpsBarChart data={queueDist} height={165} />
+      </OpsPanel>
       <div className="ops-table-shell">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
@@ -60,9 +88,7 @@ export default function WorkersPage() {
                 <td className="px-3 py-2 font-mono text-neon">{j.queue}</td>
                 <td className="px-3 py-2 font-mono text-ink-muted">{j.tenantId}</td>
                 <td className="px-3 py-2 font-mono text-ink">{j.agentStep}/5</td>
-                <td className={`px-3 py-2 font-mono ${j.status === "stuck" || j.status === "failed" ? "text-sem-danger" : "text-ink"}`}>
-                  {j.status}
-                </td>
+                <td className="px-3 py-2 font-mono"><StatusBadge status={j.status} /></td>
                 <td className="px-3 py-2 text-right">
                   <div className="inline-flex gap-1">
                     <button

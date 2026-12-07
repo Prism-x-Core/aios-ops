@@ -116,17 +116,17 @@ export default function CommandCenterPage() {
         <ErrorState detail={(sloQ.error as Error).message} onRetry={() => sloQ.refetch()} />
       ) : sloQ.data ? (
         <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          <KpiTile label="API p95" metric={sloQ.data.apiP95Ms} />
-          <KpiTile label="SSE Connect" metric={sloQ.data.sseSuccessPct} />
-          <KpiTile label="EV-D01 Dispatch" metric={sloQ.data.evD01Pct} />
-          <KpiTile label="EV-N01 Never-Guess" metric={sloQ.data.evN01Pct} />
+          <KpiTile label="API p95" metric={sloQ.data.apiP95Ms} accent="cyan" />
+          <KpiTile label="SSE Connect" metric={sloQ.data.sseSuccessPct} accent="neon" />
+          <KpiTile label="EV-D01 Dispatch" metric={sloQ.data.evD01Pct} accent="violet" />
+          <KpiTile label="EV-N01 Never-Guess" metric={sloQ.data.evN01Pct} accent="neon" />
           <KpiTile
             label="Wrong-Contact Send"
             metric={sloQ.data.wrongContactCount}
             alert={sloQ.data.wrongContactCount.value > 0}
           />
-          <KpiTile label="Voice P95 TTFB" metric={sloQ.data.voiceTtfbMs} />
-          <KpiTile label="Edge Offload Mix" metric={sloQ.data.edgeOffloadPct} />
+          <KpiTile label="Voice P95 TTFB" metric={sloQ.data.voiceTtfbMs} accent="amber" />
+          <KpiTile label="Edge Offload Mix" metric={sloQ.data.edgeOffloadPct} accent="cyan" />
         </div>
       ) : null}
 

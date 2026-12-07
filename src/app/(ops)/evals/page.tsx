@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
-import { LoadingState, ErrorState } from "@/components/ops/Badges";
+import { LoadingState, ErrorState, StatCard } from "@/components/ops/Badges";
 import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
+import { OpsBarChart, CHART_COLORS } from "@/components/charts/OpsCharts";
 import type { EvalSuite, ModelPack } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -42,6 +43,16 @@ export default function EvalsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const suites = suitesQ.data?.items ?? [];
+  const packs = packsQ.data?.items ?? [];
+  const passedSuites = suites.filter((s) => s.gatePassed).length;
+  const avgScore = suites.length ? (suites.reduce((s, x) => s + x.latestScore, 0) / suites.length).toFixed(1) : "0";
+  const suiteChart = suites.map((s) => ({
+    name: s.id,
+    value: s.latestScore,
+    color: s.gatePassed ? CHART_COLORS.neon : s.blocksMerge === "Warn" ? CHART_COLORS.amber : CHART_COLORS.danger,
+  }));
+
   return (
     <div className="space-y-6">
       <OpsPageHeader
@@ -49,6 +60,21 @@ export default function EvalsPage() {
         title="Evals & Quality Lab"
         description="Release requires green nightly on MVP spine. EV-N01 must equal 100% for promotion."
       />
+
+      {!suitesQ.isLoading && !suitesQ.isError && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Core Eval Suites" value={suites.length} badge="GATES" sub="Nightly release spine" accent="cyan" />
+            <StatCard label="Passing Gates" value={`${passedSuites}/${suites.length}`} badge="GREEN" sub="Gate threshold met" accent="neon" />
+            <StatCard label="Mean Suite Score" value={`${avgScore}%`} badge="QUALITY" sub="Weighted average" accent="violet" />
+            <StatCard label="Model & Prompt Packs" value={packs.length} badge="REGISTRY" sub="Tracked candidates" accent="amber" />
+          </div>
+
+          <OpsPanel title="Suite Pass Scores (%)" accent="violet">
+            <OpsBarChart data={suiteChart} height={165} unit="%" />
+          </OpsPanel>
+        </>
+      )}
 
       {suitesQ.isLoading ? (
         <LoadingState rows={8} />

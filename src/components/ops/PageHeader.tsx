@@ -40,13 +40,15 @@ export function OpsPanel({
   title: string;
   badge?: React.ReactNode;
   action?: React.ReactNode;
-  accent?: "default" | "neon" | "warn" | "danger" | "info";
+  accent?: "default" | "neon" | "cyan" | "violet" | "warn" | "danger" | "info";
   children: React.ReactNode;
   className?: string;
 }) {
   const topBorder = {
     default: "border-t-border-strong",
     neon: "border-t-neon",
+    cyan: "border-t-sky-400",
+    violet: "border-t-violet-400",
     warn: "border-t-sem-warn",
     danger: "border-t-sem-danger",
     info: "border-t-sem-info",
