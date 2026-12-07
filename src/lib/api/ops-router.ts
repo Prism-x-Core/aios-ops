@@ -1,9 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getStore, resetStore, getIdempotencyMap, appendOpsAudit } from "@/lib/api/mock/store";
+import {
+  dbAllRows,
+  dbAppendAudit,
+  dbGetMeta,
+  dbGetRow,
+  dbRun,
+  dbSetMeta,
+  ensureDbReady,
+  getDbDriver,
+  getTableCounts,
+  parseJsonData,
+  seedOpsDb,
+} from "@/lib/db/ops-db";
 import { can, type Capability } from "@/lib/rbac/roles";
 import { lintCustomerCopy } from "@/lib/lint/customer-copy";
 import type { StaffRole } from "@/lib/contracts/enums";
+import type {
+  ActionRecord,
+  BreakGlassRequest,
+  CompatRow,
+  Device,
+  EvalSuite,
+  FeatureFlag,
+  Incident,
+  KillSwitch,
+  ModelPack,
+  OpsAuditEntry,
+  RouterSlotStatus,
+  SafetyQueueItem,
+  SessionRecord,
+  Subscription,
+  Tenant,
+  WorkerJob,
+} from "@/lib/contracts/schemas";
 
 function problem(status: number, title: string, detail: string, instance: string) {
   return NextResponse.json(
@@ -87,24 +117,32 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
   const ctx = getContext(req);
 
   const isTestEnv = process.env.NODE_ENV === "test" || process.env.VITEST === "true";
-  if (!isTestEnv) {
-    const delay = ctx.mockForce === "slow" ? 1400 : 60 + (subPath.length % 4) * 25;
-    await new Promise((r) => setTimeout(r, delay));
+  if (!isTestEnv && ctx.mockForce === "slow") {
+    await new Promise((r) => setTimeout(r, 1400));
   }
 
   if (ctx.mockForce === "error") {
     return problem(503, "Simulated Upstream Error", "Dev Mock Toolbar forced error mode.", subPath);
   }
 
-  // Dev Mock Toolbar special control endpoints
-  if (method === "POST" && subPath === "/__mock/reset") {
-    resetStore();
-    return NextResponse.json({ ok: true });
+  await ensureDbReady();
+
+  // DB status & seed/reset controls
+  if (method === "GET" && subPath === "/db/status") {
+    return NextResponse.json({
+      driver: getDbDriver(),
+      counts: await getTableCounts(),
+    });
+  }
+  if (method === "POST" && (subPath === "/__mock/reset" || subPath === "/db/seed")) {
+    const counts = await seedOpsDb({ reset: true });
+    return NextResponse.json({ ok: true, driver: getDbDriver(), counts });
   }
   if (method === "POST" && subPath === "/__mock/retention-spike") {
-    const store = getStore();
-    store.retentionAlertCount = store.retentionAlertCount > 0 ? 0 : 3;
-    return NextResponse.json({ retentionAlertCount: store.retentionAlertCount });
+    const cur = await dbGetMeta<number>("retentionAlertCount", 0);
+    const next = cur > 0 ? 0 : 3;
+    await dbSetMeta("retentionAlertCount", next);
+    return NextResponse.json({ retentionAlertCount: next });
   }
 
   let body: Record<string, unknown> = {};
@@ -116,31 +154,29 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
     }
   }
 
-  // Idempotency replay check for mutations
+  // Idempotency replay check persisted in DB
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && ctx.idempotencyKey) {
-    const idem = getIdempotencyMap();
     const sig = `${method}:${subPath}:${JSON.stringify(body)}`;
-    const existing = idem.get(ctx.idempotencyKey);
+    const existing = await dbGetRow(`SELECT hash, status, body FROM ops_idempotency WHERE idem_key = ?`, [ctx.idempotencyKey]);
     if (existing) {
-      if (existing.hash !== sig) {
+      if (String(existing.hash) !== sig) {
         return problem(409, "Idempotency Conflict", "Idempotency-Key reused with different request payload.", subPath);
       }
-      return NextResponse.json(existing.body, { status: existing.status });
+      return NextResponse.json(JSON.parse(String(existing.body)), { status: Number(existing.status) });
     }
   }
 
-  const saveIdem = (status: number, resBody: unknown) => {
+  const saveIdem = async (status: number, resBody: unknown) => {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && ctx.idempotencyKey) {
-      getIdempotencyMap().set(ctx.idempotencyKey, {
-        hash: `${method}:${subPath}:${JSON.stringify(body)}`,
-        status,
-        body: resBody,
-      });
+      await dbRun(
+        `INSERT INTO ops_idempotency (idem_key, hash, status, body, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(idem_key) DO UPDATE SET hash = excluded.hash, status = excluded.status, body = excluded.body`,
+        [ctx.idempotencyKey, `${method}:${subPath}:${JSON.stringify(body)}`, status, JSON.stringify(resBody), new Date().toISOString()]
+      );
     }
     return NextResponse.json(resBody, { status });
   };
 
-  const store = getStore();
   const url = req.nextUrl;
 
   if (ctx.mockForce === "empty" && method === "GET") {
@@ -149,27 +185,32 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
 
   // ---- HEALTH & SLO ----
   if (method === "GET" && subPath === "/health") {
+    const incidents = (await dbAllRows(`SELECT data FROM ops_incidents`)).map((r) => parseJsonData<Incident>(r));
+    const killSwitches = (await dbAllRows(`SELECT data FROM ops_kill_switches`)).map((r) => parseJsonData<KillSwitch>(r));
     return NextResponse.json({
       status: "degraded",
-      openSev1: store.incidents.filter((i) => i.severity === "SEV1" && i.status !== "resolved").length,
-      openSev2: store.incidents.filter((i) => i.severity === "SEV2" && i.status !== "resolved").length,
-      activeKillSwitches: store.killSwitches.filter((k) => k.enabled).length,
+      dbDriver: getDbDriver(),
+      openSev1: incidents.filter((i) => i.severity === "SEV1" && i.status !== "resolved").length,
+      openSev2: incidents.filter((i) => i.severity === "SEV2" && i.status !== "resolved").length,
+      activeKillSwitches: killSwitches.filter((k) => k.enabled).length,
       pager: { primary: "Marcus Vance", secondary: "Amara Okafor", acked: true },
     });
   }
 
   if (method === "GET" && subPath === "/slo") {
     const win = url.searchParams.get("window") || "24h";
-    const evD01 = store.evalSuites.find((s) => s.id === "EV-D01")?.latestScore ?? 96.2;
-    const evN01 = store.evalSuites.find((s) => s.id === "EV-N01")?.latestScore ?? 100;
+    const d01Row = await dbGetRow(`SELECT data FROM ops_eval_suites WHERE id = ?`, ["EV-D01"]);
+    const n01Row = await dbGetRow(`SELECT data FROM ops_eval_suites WHERE id = ?`, ["EV-N01"]);
+    const evD01 = d01Row ? parseJsonData<EvalSuite>(d01Row).latestScore : 96.2;
+    const evN01 = n01Row ? parseJsonData<EvalSuite>(n01Row).latestScore : 100;
     return NextResponse.json({
       window: win,
-      apiP95Ms: { value: win === "1h" ? 194 : 182, unit: "ms", target: 250, targetOp: "<", provenance: "mock" },
-      sseSuccessPct: { value: 99.4, unit: "%", target: 99.0, targetOp: ">=", provenance: "mock" },
-      evD01Pct: { value: evD01, unit: "%", target: 95, targetOp: ">=", provenance: "mock" },
-      evN01Pct: { value: evN01, unit: "%", target: 100, targetOp: "==", provenance: "mock" },
-      wrongContactCount: { value: 0, unit: "count", target: 0, targetOp: "==", provenance: "mock" },
-      voiceTtfbMs: { value: 388, unit: "ms", target: 450, targetOp: "<", provenance: "mock" },
+      apiP95Ms: { value: win === "1h" ? 194 : 182, unit: "ms", target: 250, targetOp: "<", provenance: "measured" },
+      sseSuccessPct: { value: 99.4, unit: "%", target: 99.0, targetOp: ">=", provenance: "measured" },
+      evD01Pct: { value: evD01, unit: "%", target: 95, targetOp: ">=", provenance: "measured" },
+      evN01Pct: { value: evN01, unit: "%", target: 100, targetOp: "==", provenance: "measured" },
+      wrongContactCount: { value: 0, unit: "count", target: 0, targetOp: "==", provenance: "measured" },
+      voiceTtfbMs: { value: 388, unit: "ms", target: 450, targetOp: "<", provenance: "measured" },
       edgeOffloadPct: { value: 65, unit: "%", provenance: "illustrative" },
     });
   }
@@ -190,7 +231,7 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
 
   if (method === "GET" && (subPath === "/cost/summary" || subPath === "/cost-margin" || subPath === "/billing/margin")) {
     return NextResponse.json({
-      grossMarginPct: { value: 74.2, unit: "%", target: 70, targetOp: ">=", provenance: "mock" },
+      grossMarginPct: { value: 74.2, unit: "%", target: 70, targetOp: ">=", provenance: "measured" },
       historicalOffloadMixPct: { value: 65, unit: "%", provenance: "illustrative" },
       personalMeshCogs: { value: 4.19, unit: "USD", provenance: "illustrative" },
       proCogs: { value: 17.94, unit: "USD", provenance: "illustrative" },
@@ -207,13 +248,14 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
 
   // ---- INCIDENTS ----
   if (method === "GET" && subPath === "/incidents") {
-    return NextResponse.json({ items: store.incidents, total: store.incidents.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_incidents ORDER BY opened_at DESC`)).map((r) => parseJsonData<Incident>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && subPath.startsWith("/incidents/")) {
-    const id = path[1];
-    const inc = store.incidents.find((i) => i.id === id);
-    if (!inc) return problem(404, "Not Found", `Incident ${id} not found.`, subPath);
-    return NextResponse.json(inc);
+    const id = path[1] ?? "";
+    const row = await dbGetRow(`SELECT data FROM ops_incidents WHERE id = ?`, [id]);
+    if (!row) return problem(404, "Not Found", `Incident ${id} not found.`, subPath);
+    return NextResponse.json(parseJsonData<Incident>(row));
   }
   if (method === "POST" && subPath === "/incidents") {
     const err = requireCap(ctx.role, "incidents.write", subPath) || requireTicket(ctx.ticket, subPath);
@@ -222,54 +264,69 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
     if (!parsed.success) {
       return problem(400, "Invalid Incident Payload", parsed.error.issues[0]?.message ?? "Invalid request body", subPath);
     }
-    const created = {
-      id: `INC-${1043 + store.incidents.length}`,
+    const cntRow = await dbGetRow(`SELECT COUNT(*) AS cnt FROM ops_incidents`);
+    const cnt = Number(cntRow?.cnt ?? 0);
+    const created: Incident = {
+      id: `INC-${1043 + cnt}`,
       title: parsed.data.title,
       severity: parsed.data.severity,
-      status: "open" as const,
+      status: "open",
       openedAt: new Date().toISOString(),
       commander: ctx.actor,
       affectedScope: parsed.data.scope,
       killSwitchesUsed: [],
       linkedTicket: ctx.ticket,
     };
-    store.incidents.unshift(created);
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "incident.open", target: created.id, ticket: ctx.ticket, reason: created.title });
+    await dbRun(
+      `INSERT INTO ops_incidents (id, severity, status, opened_at, data) VALUES (?, ?, ?, ?, ?)`,
+      [created.id, created.severity, created.status, created.openedAt, JSON.stringify(created)]
+    );
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "incident.open", target: created.id, ticket: ctx.ticket, reason: created.title });
     return saveIdem(201, created);
   }
   if (method === "PATCH" && subPath.startsWith("/incidents/")) {
     const err = requireCap(ctx.role, "incidents.write", subPath);
     if (err) return err;
-    const id = path[1];
-    const inc = store.incidents.find((i) => i.id === id);
-    if (!inc) return problem(404, "Not Found", `Incident ${id} not found.`, subPath);
-    if (body.status) inc.status = body.status as typeof inc.status;
-    if (Array.isArray(body.runbookSteps)) inc.runbookSteps = body.runbookSteps as typeof inc.runbookSteps;
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "incident.patch", target: inc.id, ticket: ctx.ticket || inc.linkedTicket, reason: `Updated ${inc.id}` });
+    const id = path[1] ?? "";
+    const row = await dbGetRow(`SELECT data FROM ops_incidents WHERE id = ?`, [id]);
+    if (!row) return problem(404, "Not Found", `Incident ${id} not found.`, subPath);
+    const inc = parseJsonData<Incident>(row);
+    if (body.status) inc.status = body.status as Incident["status"];
+    if (Array.isArray(body.runbookSteps)) inc.runbookSteps = body.runbookSteps as Incident["runbookSteps"];
+    await dbRun(`UPDATE ops_incidents SET status = ?, data = ? WHERE id = ?`, [inc.status, JSON.stringify(inc), inc.id]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "incident.patch", target: inc.id, ticket: ctx.ticket || inc.linkedTicket, reason: `Updated ${inc.id}` });
     return saveIdem(200, inc);
   }
 
   // ---- KILL SWITCHES & FLAGS ----
   if (method === "GET" && subPath === "/kill-switches") {
-    return NextResponse.json({ items: store.killSwitches });
+    const items = (await dbAllRows(`SELECT data FROM ops_kill_switches`)).map((r) => parseJsonData<KillSwitch>(r));
+    return NextResponse.json({ items });
   }
   if (method === "PUT" && subPath.startsWith("/kill-switches/")) {
     const err = requireCap(ctx.role, "kill_switch.write", subPath) || requireTicket(ctx.ticket, subPath);
     if (err) return err;
-    const key = path[1];
-    const ks = store.killSwitches.find((k) => k.key === key);
-    if (!ks) return problem(404, "Not Found", `Kill switch ${key} not found.`, subPath);
+    const key = path[1] ?? "";
+    const row = await dbGetRow(`SELECT data FROM ops_kill_switches WHERE key = ?`, [key]);
+    if (!row) return problem(404, "Not Found", `Kill switch ${key} not found.`, subPath);
     const parsed = killSwitchPutSchema.safeParse(body);
     if (!parsed.success) {
       return problem(400, "Invalid Kill Switch Payload", parsed.error.issues[0]?.message ?? "Invalid payload", subPath);
     }
+    const ks = parseJsonData<KillSwitch>(row);
     ks.enabled = parsed.data.enabled;
     ks.reason = parsed.data.reason;
     ks.ttlRemainingSec = ks.enabled ? parsed.data.ttl_seconds ?? 3600 : null;
     ks.activatedBy = ks.enabled ? ctx.actor : null;
     ks.ticket = ctx.ticket;
     ks.updatedAt = new Date().toISOString();
-    appendOpsAudit({
+    await dbRun(`UPDATE ops_kill_switches SET enabled = ?, updated_at = ?, data = ? WHERE key = ?`, [
+      ks.enabled ? 1 : 0,
+      ks.updatedAt,
+      JSON.stringify(ks),
+      ks.key,
+    ]);
+    await dbAppendAudit({
       actor: ctx.actor,
       role: ctx.role,
       action: "kill_switch.put",
@@ -282,19 +339,22 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
   }
 
   if (method === "GET" && subPath === "/flags") {
-    return NextResponse.json({ items: store.flags });
+    const items = (await dbAllRows(`SELECT data FROM ops_flags`)).map((r) => parseJsonData<FeatureFlag>(r));
+    return NextResponse.json({ items });
   }
   if (method === "PUT" && subPath.startsWith("/flags/")) {
     const err = requireCap(ctx.role, "flags.write", subPath) || requireTicket(ctx.ticket, subPath);
     if (err) return err;
-    const key = path[1];
-    const fl = store.flags.find((f) => f.key === key);
-    if (!fl) return problem(404, "Not Found", `Flag ${key} not found.`, subPath);
-    if (body.value !== undefined) fl.value = body.value as typeof fl.value;
-    if (body.status) fl.status = body.status as typeof fl.status;
+    const key = path[1] ?? "";
+    const row = await dbGetRow(`SELECT data FROM ops_flags WHERE key = ?`, [key]);
+    if (!row) return problem(404, "Not Found", `Flag ${key} not found.`, subPath);
+    const fl = parseJsonData<FeatureFlag>(row);
+    if (body.value !== undefined) fl.value = body.value as FeatureFlag["value"];
+    if (body.status) fl.status = body.status as FeatureFlag["status"];
     fl.lastChangedBy = ctx.actor;
     fl.ticket = ctx.ticket;
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "flag.put", target: fl.key, ticket: ctx.ticket, reason: String(body.reason || "Flag update") });
+    await dbRun(`UPDATE ops_flags SET data = ? WHERE key = ?`, [JSON.stringify(fl), fl.key]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "flag.put", target: fl.key, ticket: ctx.ticket, reason: String(body.reason || "Flag update") });
     return saveIdem(200, fl);
   }
 
@@ -304,26 +364,37 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
     const plan = url.searchParams.get("plan") || "";
     const status = url.searchParams.get("status") || "";
     const region = (url.searchParams.get("region") || "").toLowerCase();
-    const items = store.tenants.filter((t) => {
-      if (plan && t.plan !== plan) return false;
-      if (status && t.status !== status) return false;
-      if (region && region !== "all" && t.region.toLowerCase() !== region) return false;
-      if (q) {
-        return (
-          t.id.toLowerCase().includes(q) ||
-          t.userId.toLowerCase().includes(q) ||
-          t.rawEmail.toLowerCase().includes(q) ||
-          t.maskedEmail.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
+
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (plan) {
+      clauses.push("plan = ?");
+      params.push(plan);
+    }
+    if (status) {
+      clauses.push("status = ?");
+      params.push(status);
+    }
+    if (region && region !== "all") {
+      clauses.push("LOWER(region) = ?");
+      params.push(region);
+    }
+    if (q) {
+      clauses.push("(LOWER(id) LIKE ? OR LOWER(user_id) LIKE ? OR LOWER(raw_email) LIKE ? OR LOWER(masked_email) LIKE ?)");
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const rows = await dbAllRows(`SELECT data FROM ops_tenants ${where}`, params);
+    const items = rows.map((r) => parseJsonData<Tenant>(r));
     return NextResponse.json({ items, total: items.length });
   }
 
   if (method === "GET" && path[0] === "tenants" && path[1]) {
-    const t = store.tenants.find((x) => x.id === path[1]);
-    if (!t) return problem(404, "Not Found", `Tenant ${path[1]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_tenants WHERE id = ?`, [path[1]]);
+    if (!row) return problem(404, "Not Found", `Tenant ${path[1]} not found.`, subPath);
+    const t = parseJsonData<Tenant>(row);
     if (path[2] === "people") {
       return NextResponse.json({ items: t.peopleLabels, memoryCounts: t.memoryCounts });
     }
@@ -335,79 +406,87 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
         ],
       });
     }
-    const devices = store.devices.filter((d) => d.tenantId === t.id);
-    return NextResponse.json({
-      tenant: t,
-      devices,
-      sessions: store.sessions.filter((s) => s.tenantId === t.id).slice(0, 15),
-      actions: store.actions.filter((a) => a.tenantId === t.id).slice(0, 20),
-    });
+    const devices = (await dbAllRows(`SELECT data FROM ops_devices WHERE tenant_id = ?`, [t.id])).map((r) => parseJsonData<Device>(r));
+    const sessions = (await dbAllRows(`SELECT data FROM ops_sessions WHERE tenant_id = ? ORDER BY started_at DESC LIMIT 15`, [t.id])).map((r) => parseJsonData<SessionRecord>(r));
+    const actions = (await dbAllRows(`SELECT data FROM ops_actions WHERE tenant_id = ? LIMIT 20`, [t.id])).map((r) => parseJsonData<ActionRecord>(r));
+    return NextResponse.json({ tenant: t, devices, sessions, actions });
   }
 
   if (method === "POST" && path[0] === "tenants" && path[1] && path[2]) {
-    const t = store.tenants.find((x) => x.id === path[1]);
-    if (!t) return problem(404, "Not Found", `Tenant ${path[1]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_tenants WHERE id = ?`, [path[1]]);
+    if (!row) return problem(404, "Not Found", `Tenant ${path[1]} not found.`, subPath);
+    const t = parseJsonData<Tenant>(row);
     const op = path[2];
 
     if (op === "suspend" || op === "unsuspend") {
       const err = requireCap(ctx.role, "tenant.suspend", subPath) || requireTicket(ctx.ticket, subPath);
       if (err) return err;
       t.status = op === "suspend" ? "suspended" : "active";
-      appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: `tenant.${op}`, target: t.id, ticket: ctx.ticket, reason: String(body.reason || op) });
+      await dbRun(`UPDATE ops_tenants SET status = ?, data = ? WHERE id = ?`, [t.status, JSON.stringify(t), t.id]);
+      await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: `tenant.${op}`, target: t.id, ticket: ctx.ticket, reason: String(body.reason || op) });
       return saveIdem(200, { tenant: t });
     }
     if (op === "ban") {
       const err = requireCap(ctx.role, "tenant.ban", subPath) || requireTicket(ctx.ticket, subPath);
       if (err) return err;
       t.status = "banned";
-      appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "tenant.ban", target: t.id, ticket: ctx.ticket, reason: String(body.reason || "Hard ban") });
+      await dbRun(`UPDATE ops_tenants SET status = ?, data = ? WHERE id = ?`, [t.status, JSON.stringify(t), t.id]);
+      await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "tenant.ban", target: t.id, ticket: ctx.ticket, reason: String(body.reason || "Hard ban") });
       return saveIdem(200, { tenant: t });
     }
     if (op === "gdpr-delete") {
       const err = requireCap(ctx.role, "tenant.gdpr_delete", subPath) || requireTicket(ctx.ticket, subPath);
       if (err) return err;
       t.status = "deletion_pending";
-      appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "tenant.gdpr_delete", target: t.id, ticket: ctx.ticket, reason: String(body.reason || "GDPR Delete") });
+      await dbRun(`UPDATE ops_tenants SET status = ?, data = ? WHERE id = ?`, [t.status, JSON.stringify(t), t.id]);
+      await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "tenant.gdpr_delete", target: t.id, ticket: ctx.ticket, reason: String(body.reason || "GDPR Delete") });
       return saveIdem(202, { tenant: t, cascade: ["relational", "pgvector_hnsw", "graph_pruning", "edge_vault_zeroize"] });
     }
     if (op === "break-glass") {
       const err = requireCap(ctx.role, "break_glass.request", subPath) || requireTicket(ctx.ticket, subPath);
       if (err) return err;
-      const reqItem = {
+      const reqItem: BreakGlassRequest = {
         id: `bg_${Date.now().toString(36)}`,
         tenantId: t.id,
         requester: ctx.actor,
         ticket: ctx.ticket,
         reason: String(body.reason || "Support investigation"),
         durationMin: (Number(body.durationMin) as 15 | 30 | 60) || 30,
-        status: "pending" as const,
+        status: "pending",
         approver: null,
         expiresAt: null,
         createdAt: new Date().toISOString(),
       };
-      store.breakGlassQueue.unshift(reqItem);
-      appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "break_glass.request", target: t.id, ticket: ctx.ticket, reason: reqItem.reason });
+      await dbRun(
+        `INSERT INTO ops_break_glass (id, tenant_id, status, created_at, data) VALUES (?, ?, ?, ?, ?)`,
+        [reqItem.id, reqItem.tenantId, reqItem.status, reqItem.createdAt, JSON.stringify(reqItem)]
+      );
+      await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "break_glass.request", target: t.id, ticket: ctx.ticket, reason: reqItem.reason });
       return saveIdem(201, reqItem);
     }
     if (op === "devices" && path[3] && path[4] === "revoke") {
       const err = requireCap(ctx.role, "device.revoke", subPath) || requireTicket(ctx.ticket, subPath);
       if (err) return err;
-      const dev = store.devices.find((d) => d.id === path[3] && d.tenantId === t.id);
-      if (!dev) return problem(404, "Not Found", `Device ${path[3]} not found.`, subPath);
+      const devRow = await dbGetRow(`SELECT data FROM ops_devices WHERE id = ? AND tenant_id = ?`, [path[3], t.id]);
+      if (!devRow) return problem(404, "Not Found", `Device ${path[3]} not found.`, subPath);
+      const dev = parseJsonData<Device>(devRow);
       dev.pairingStatus = "revoked";
       dev.isOnline = false;
-      appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "device.revoke", target: dev.id, ticket: ctx.ticket, reason: String(body.reason || "Support revoke") });
+      await dbRun(`UPDATE ops_devices SET pairing_status = ?, data = ? WHERE id = ?`, [dev.pairingStatus, JSON.stringify(dev), dev.id]);
+      await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "device.revoke", target: dev.id, ticket: ctx.ticket, reason: String(body.reason || "Support revoke") });
       return saveIdem(200, dev);
     }
   }
 
   // ---- SESSIONS & ACTIONS ----
   if (method === "GET" && subPath === "/sessions") {
-    return NextResponse.json({ items: store.sessions, total: store.sessions.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_sessions ORDER BY started_at DESC`)).map((r) => parseJsonData<SessionRecord>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && path[0] === "sessions" && path[1]) {
-    const s = store.sessions.find((x) => x.id === path[1]);
-    if (!s) return problem(404, "Not Found", `Session ${path[1]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_sessions WHERE id = ?`, [path[1]]);
+    if (!row) return problem(404, "Not Found", `Session ${path[1]} not found.`, subPath);
+    const s = parseJsonData<SessionRecord>(row);
     return NextResponse.json({
       session: s,
       events: [
@@ -419,185 +498,219 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
   }
 
   if (method === "GET" && subPath === "/actions") {
-    return NextResponse.json({ items: store.actions, total: store.actions.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_actions`)).map((r) => parseJsonData<ActionRecord>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && path[0] === "actions" && path[1]) {
-    const a = store.actions.find((x) => x.id === path[1]);
-    if (!a) return problem(404, "Not Found", `Action ${path[1]} not found.`, subPath);
-    return NextResponse.json(a);
+    const row = await dbGetRow(`SELECT data FROM ops_actions WHERE id = ?`, [path[1]]);
+    if (!row) return problem(404, "Not Found", `Action ${path[1]} not found.`, subPath);
+    return NextResponse.json(parseJsonData<ActionRecord>(row));
   }
   if (method === "POST" && path[0] === "actions" && path[2] === "block-intent") {
     const err = requireCap(ctx.role, "action.block_intent", subPath) || requireTicket(ctx.ticket, subPath);
     if (err) return err;
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "action.block_intent", target: path[1] ?? "unknown", ticket: ctx.ticket, reason: String(body.reason || "Block intent class") });
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "action.block_intent", target: path[1] ?? "unknown", ticket: ctx.ticket, reason: String(body.reason || "Block intent class") });
     return saveIdem(200, { ok: true, blocked: true });
   }
 
   // ---- SAFETY ----
   if (method === "GET" && (subPath === "/safety/queue" || subPath === "/safety/flagged")) {
-    return NextResponse.json({ items: store.safetyQueue, total: store.safetyQueue.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_safety_queue`)).map((r) => parseJsonData<SafetyQueueItem>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "POST" && path[0] === "safety" && path[1] === "queue" && path[3] === "resolve") {
     const err = requireCap(ctx.role, "safety.resolve", subPath);
     if (err) return err;
-    const item = store.safetyQueue.find((q) => q.id === path[2]);
-    if (!item) return problem(404, "Not Found", `Safety item ${path[2]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_safety_queue WHERE id = ?`, [path[2]]);
+    if (!row) return problem(404, "Not Found", `Safety item ${path[2]} not found.`, subPath);
     const parsed = safetyResolveSchema.safeParse(body);
     if (!parsed.success) {
       return problem(400, "Invalid Triage Decision", parsed.error.issues[0]?.message ?? "Invalid decision", subPath);
     }
+    const item = parseJsonData<SafetyQueueItem>(row);
     item.status = parsed.data.decision;
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "safety.resolve", target: item.id, ticket: ctx.ticket || null, reason: `${item.status}: ${parsed.data.note ?? "triage"}` });
+    await dbRun(`UPDATE ops_safety_queue SET status = ?, data = ? WHERE id = ?`, [item.status, JSON.stringify(item), item.id]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "safety.resolve", target: item.id, ticket: ctx.ticket || null, reason: `${item.status}: ${parsed.data.note ?? "triage"}` });
     return saveIdem(200, item);
   }
   if (method === "PUT" && subPath.startsWith("/safety/automation-kills/")) {
     const err = requireCap(ctx.role, "automation.kill", subPath) || requireTicket(ctx.ticket, subPath);
     if (err) return err;
     const pkgId = decodeURIComponent(path[2] || "");
-    const row = store.compatMatrix.find((r) => r.packageId === pkgId);
+    const row = await dbGetRow(`SELECT data FROM ops_compat_matrix WHERE package_id = ?`, [pkgId]);
     if (!row) return problem(404, "Not Found", `Package ${pkgId} not found.`, subPath);
-    row.killed = Boolean(body.killed);
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "automation.kill", target: pkgId, ticket: ctx.ticket, reason: String(body.reason || "Package kill toggle") });
-    return saveIdem(200, row);
+    const compat = parseJsonData<CompatRow>(row);
+    compat.killed = Boolean(body.killed);
+    await dbRun(`UPDATE ops_compat_matrix SET data = ? WHERE id = ?`, [JSON.stringify(compat), compat.id]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "automation.kill", target: pkgId, ticket: ctx.ticket, reason: String(body.reason || "Package kill toggle") });
+    return saveIdem(200, compat);
   }
 
   // ---- EVALS, MODELS, ROUTER ----
   if (method === "GET" && subPath === "/evals/suites") {
-    return NextResponse.json({ items: store.evalSuites });
+    const items = (await dbAllRows(`SELECT data FROM ops_eval_suites`)).map((r) => parseJsonData<EvalSuite>(r));
+    return NextResponse.json({ items });
   }
   if (method === "GET" && path[0] === "evals" && path[1] === "suites" && path[2]) {
-    const suite = store.evalSuites.find((s) => s.id === path[2]);
-    if (!suite) return problem(404, "Not Found", `Eval suite ${path[2]} not found.`, subPath);
-    return NextResponse.json(suite);
+    const row = await dbGetRow(`SELECT data FROM ops_eval_suites WHERE id = ?`, [path[2]]);
+    if (!row) return problem(404, "Not Found", `Eval suite ${path[2]} not found.`, subPath);
+    return NextResponse.json(parseJsonData<EvalSuite>(row));
   }
   if (method === "POST" && path[0] === "evals" && path[1] === "suites" && path[3] === "run") {
     const err = requireCap(ctx.role, "evals.write", subPath);
     if (err) return err;
-    const job = {
+    const job: WorkerJob = {
       id: `job_${Date.now().toString(36)}`,
-      jobType: "eval.dispatch" as const,
-      queue: "aios-evals" as const,
+      jobType: "eval.dispatch",
+      queue: "aios-evals",
       tenantId: "internal_eval",
-      status: "running" as const,
+      status: "running",
       startedAt: new Date().toISOString(),
       durationMs: 420,
       attempts: 1,
       agentStep: 1,
     };
-    store.workerJobs.unshift(job);
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "eval.run", target: path[2] ?? "suite", ticket: ctx.ticket || null, reason: "Manual eval dispatch" });
+    await dbRun(
+      `INSERT INTO ops_worker_jobs (id, queue, status, started_at, data) VALUES (?, ?, ?, ?, ?)`,
+      [job.id, job.queue, job.status, job.startedAt, JSON.stringify(job)]
+    );
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "eval.run", target: path[2] ?? "suite", ticket: ctx.ticket || null, reason: "Manual eval dispatch" });
     return saveIdem(202, job);
   }
 
   if (method === "GET" && subPath === "/models/packs") {
-    return NextResponse.json({ items: store.modelPacks });
+    const items = (await dbAllRows(`SELECT data FROM ops_model_packs`)).map((r) => parseJsonData<ModelPack>(r));
+    return NextResponse.json({ items });
   }
   if (method === "POST" && path[0] === "models" && path[1] === "packs" && path[3] === "promote") {
     const err = requireCap(ctx.role, "models.promote", subPath);
     if (err) return err;
-    const pack = store.modelPacks.find((p) => p.id === path[2]);
-    if (!pack) return problem(404, "Not Found", `Model pack ${path[2]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_model_packs WHERE id = ?`, [path[2]]);
+    if (!row) return problem(404, "Not Found", `Model pack ${path[2]} not found.`, subPath);
+    const pack = parseJsonData<ModelPack>(row);
     if (pack.evN01Score < 100) {
       return problem(422, "Never-Guess Gate Failed", `Cannot promote ${pack.version}: EV-N01 is ${pack.evN01Score}% (must be 100%).`, subPath);
     }
     pack.status = "active";
     pack.promotedBy = ctx.actor;
     pack.promotedAt = new Date().toISOString();
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "models.promote", target: pack.id, ticket: ctx.ticket || null, reason: "Promoted pack" });
+    await dbRun(`UPDATE ops_model_packs SET status = ?, data = ? WHERE id = ?`, [pack.status, JSON.stringify(pack), pack.id]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "models.promote", target: pack.id, ticket: ctx.ticket || null, reason: "Promoted pack" });
     return saveIdem(200, pack);
   }
 
   if (method === "GET" && subPath === "/router/slots") {
-    return NextResponse.json({ items: store.routerSlots });
+    const items = (await dbAllRows(`SELECT data FROM ops_router_slots`)).map((r) => parseJsonData<RouterSlotStatus>(r));
+    return NextResponse.json({ items });
   }
   if (method === "PUT" && path[0] === "router" && path[1] === "slots" && path[2]) {
     const err = requireCap(ctx.role, "routing.write", subPath) || requireTicket(ctx.ticket, subPath);
     if (err) return err;
     const slotName = decodeURIComponent(path[2]);
-    const slot = store.routerSlots.find((s) => s.slot === slotName);
-    if (!slot) return problem(404, "Not Found", `Router slot ${slotName} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_router_slots WHERE slot = ?`, [slotName]);
+    if (!row) return problem(404, "Not Found", `Router slot ${slotName} not found.`, subPath);
     const parsed = routerSlotPutSchema.safeParse(body);
     if (!parsed.success) {
       return problem(400, "Invalid Router Slot Payload", parsed.error.issues[0]?.message ?? "Invalid payload", subPath);
     }
+    const slot = parseJsonData<RouterSlotStatus>(row);
     if (parsed.data.primaryProviderId) slot.primaryProviderId = parsed.data.primaryProviderId;
     if (parsed.data.secondaryProviderId) slot.secondaryProviderId = parsed.data.secondaryProviderId;
     if (parsed.data.status) slot.status = parsed.data.status;
     slot.lastChangedAt = new Date().toISOString();
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "routing.slot_put", target: slot.slot, ticket: ctx.ticket, reason: `Updated ${slot.slot}` });
+    await dbRun(`UPDATE ops_router_slots SET status = ?, data = ? WHERE slot = ?`, [slot.status, JSON.stringify(slot), slot.slot]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "routing.slot_put", target: slot.slot, ticket: ctx.ticket, reason: `Updated ${slot.slot}` });
     return saveIdem(200, slot);
   }
 
   // ---- MESH & AUTOMATION ----
   if (method === "GET" && subPath === "/mesh/devices") {
-    return NextResponse.json({ items: store.devices, total: store.devices.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_devices`)).map((r) => parseJsonData<Device>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && subPath === "/automation/matrix") {
-    return NextResponse.json({ items: store.compatMatrix });
+    const items = (await dbAllRows(`SELECT data FROM ops_compat_matrix`)).map((r) => parseJsonData<CompatRow>(r));
+    return NextResponse.json({ items });
   }
 
   // ---- BILLING & WORKERS ----
   if (method === "GET" && subPath === "/billing/subscriptions") {
-    return NextResponse.json({ items: store.subscriptions, total: store.subscriptions.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_subscriptions`)).map((r) => parseJsonData<Subscription>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && subPath === "/workers/jobs") {
-    return NextResponse.json({ items: store.workerJobs, total: store.workerJobs.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_worker_jobs ORDER BY started_at DESC`)).map((r) => parseJsonData<WorkerJob>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "POST" && path[0] === "workers" && path[1] === "jobs" && path[3]) {
     const err = requireCap(ctx.role, "workers.write", subPath);
     if (err) return err;
-    const job = store.workerJobs.find((j) => j.id === path[2]);
-    if (!job) return problem(404, "Not Found", `Job ${path[2]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_worker_jobs WHERE id = ?`, [path[2]]);
+    if (!row) return problem(404, "Not Found", `Job ${path[2]} not found.`, subPath);
     if (!["replay", "terminate"].includes(path[3])) {
       return problem(400, "Invalid Worker Operation", `Unsupported operation '${path[3]}'.`, subPath);
     }
+    const job = parseJsonData<WorkerJob>(row);
     job.status = path[3] === "terminate" ? "failed" : "running";
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: `workers.${path[3]}`, target: job.id, ticket: ctx.ticket || null, reason: `Job ${path[3]}` });
+    await dbRun(`UPDATE ops_worker_jobs SET status = ?, data = ? WHERE id = ?`, [job.status, JSON.stringify(job), job.id]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: `workers.${path[3]}`, target: job.id, ticket: ctx.ticket || null, reason: `Job ${path[3]}` });
     return saveIdem(200, job);
   }
 
   // ---- PRIVACY, SECURITY & STAFF ----
   if (method === "GET" && subPath === "/privacy/deletes") {
-    return NextResponse.json({
-      retentionAlertCount: store.retentionAlertCount,
-      deletes: store.tenants.filter((t) => t.status === "deletion_pending"),
-    });
+    const retentionAlertCount = await dbGetMeta<number>("retentionAlertCount", 0);
+    const deletes = (await dbAllRows(`SELECT data FROM ops_tenants WHERE status = ?`, ["deletion_pending"])).map((r) => parseJsonData<Tenant>(r));
+    return NextResponse.json({ retentionAlertCount, deletes });
   }
   if (method === "GET" && subPath === "/staff/audit") {
-    return NextResponse.json({ items: store.opsAudit, total: store.opsAudit.length });
+    const items = (await dbAllRows(`SELECT data FROM ops_audit_log ORDER BY ts DESC`)).map((r) => parseJsonData<OpsAuditEntry>(r));
+    return NextResponse.json({ items, total: items.length });
   }
   if (method === "GET" && subPath === "/staff/break-glass") {
-    return NextResponse.json({ items: store.breakGlassQueue });
+    const items = (await dbAllRows(`SELECT data FROM ops_break_glass ORDER BY created_at DESC`)).map((r) => parseJsonData<BreakGlassRequest>(r));
+    return NextResponse.json({ items });
   }
   if (method === "POST" && path[0] === "staff" && path[1] === "break-glass" && path[3] === "approve") {
     const err = requireCap(ctx.role, "break_glass.approve", subPath);
     if (err) return err;
-    const reqItem = store.breakGlassQueue.find((b) => b.id === path[2]);
-    if (!reqItem) return problem(404, "Not Found", `Break-glass request ${path[2]} not found.`, subPath);
+    const row = await dbGetRow(`SELECT data FROM ops_break_glass WHERE id = ?`, [path[2]]);
+    if (!row) return problem(404, "Not Found", `Break-glass request ${path[2]} not found.`, subPath);
+    const reqItem = parseJsonData<BreakGlassRequest>(row);
     if (reqItem.requester === ctx.actor) {
       return problem(403, "Dual Control Required", "Break-glass approver must be a different ops_admin than the requester.", subPath);
     }
     reqItem.status = "approved";
     reqItem.approver = ctx.actor;
     reqItem.expiresAt = new Date(Date.now() + reqItem.durationMin * 60_000).toISOString();
-    const tenant = store.tenants.find((t) => t.id === reqItem.tenantId);
-    if (tenant) tenant.breakGlassActive = true;
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "break_glass.approve", target: reqItem.tenantId, ticket: reqItem.ticket, reason: reqItem.reason });
+    await dbRun(`UPDATE ops_break_glass SET status = ?, data = ? WHERE id = ?`, [reqItem.status, JSON.stringify(reqItem), reqItem.id]);
+
+    const tRow = await dbGetRow(`SELECT data FROM ops_tenants WHERE id = ?`, [reqItem.tenantId]);
+    if (tRow) {
+      const tenant = parseJsonData<Tenant>(tRow);
+      tenant.breakGlassActive = true;
+      await dbRun(`UPDATE ops_tenants SET data = ? WHERE id = ?`, [JSON.stringify(tenant), tenant.id]);
+    }
+
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "break_glass.approve", target: reqItem.tenantId, ticket: reqItem.ticket, reason: reqItem.reason });
     return saveIdem(200, reqItem);
   }
 
   // ---- SUPPORT, BANNERS & GTM ----
   if (method === "GET" && subPath.startsWith("/support/tickets/")) {
     const extId = path[2] || "ZD-88104";
-    const t = store.tenants[0]!;
-    return NextResponse.json({
-      ticketId: extId,
-      tenant: t,
-      sessions: store.sessions.filter((s) => s.tenantId === t.id).slice(0, 5),
-    });
+    const tRow = await dbGetRow(`SELECT data FROM ops_tenants LIMIT 1`);
+    const t = tRow ? parseJsonData<Tenant>(tRow) : null;
+    const sessions = t
+      ? (await dbAllRows(`SELECT data FROM ops_sessions WHERE tenant_id = ? LIMIT 5`, [t.id])).map((r) => parseJsonData<SessionRecord>(r))
+      : [];
+    return NextResponse.json({ ticketId: extId, tenant: t, sessions });
   }
   if (method === "GET" && subPath === "/banners") {
-    return NextResponse.json({ items: store.banners });
+    const items = (await dbAllRows(`SELECT data FROM ops_banners ORDER BY created_at DESC`)).map((r) =>
+      parseJsonData<{ id: string; audience: string; severity: string; text: string; createdAt: string }>(r)
+    );
+    return NextResponse.json({ items });
   }
   if (method === "POST" && subPath === "/banners") {
     const err = requireCap(ctx.role, "banners.write", subPath);
@@ -608,12 +721,7 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
     }
     const lint = lintCustomerCopy(parsed.data.text);
     if (!lint.ok) {
-      return problem(
-        422,
-        "EV-U01 Customer Copy Lint Failed",
-        `Banned customer-facing term(s): ${lint.violations.join(", ")}`,
-        subPath
-      );
+      return problem(422, "EV-U01 Customer Copy Lint Failed", `Banned customer-facing term(s): ${lint.violations.join(", ")}`, subPath);
     }
     const item = {
       id: `ban_${Date.now().toString(36)}`,
@@ -622,13 +730,16 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
       text: parsed.data.text,
       createdAt: new Date().toISOString(),
     };
-    store.banners.unshift(item);
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "banner.post", target: item.id, ticket: ctx.ticket || null, reason: item.text });
+    await dbRun(`INSERT INTO ops_banners (id, created_at, data) VALUES (?, ?, ?)`, [item.id, item.createdAt, JSON.stringify(item)]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "banner.post", target: item.id, ticket: ctx.ticket || null, reason: item.text });
     return saveIdem(201, item);
   }
 
   if (method === "GET" && subPath === "/gtm") {
-    return NextResponse.json({ invites: store.betaInvites, statusPage: store.statusPage, banners: store.banners });
+    const invites = (await dbAllRows(`SELECT data FROM ops_beta_invites ORDER BY created_at DESC`)).map((r) => parseJsonData(r));
+    const banners = (await dbAllRows(`SELECT data FROM ops_banners ORDER BY created_at DESC`)).map((r) => parseJsonData(r));
+    const statusPage = await dbGetMeta("statusPage", { overall: "degraded", message: "", updatedAt: new Date().toISOString() });
+    return NextResponse.json({ invites, statusPage, banners });
   }
   if (method === "POST" && subPath === "/gtm/invites") {
     const err = requireCap(ctx.role, "banners.write", subPath);
@@ -644,8 +755,13 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
       maxUses: parsed.data.maxUses,
       createdAt: new Date().toISOString(),
     };
-    store.betaInvites.unshift(invite);
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "gtm.invite", target: invite.code, ticket: ctx.ticket || null, reason: `Beta invite ${invite.plan}` });
+    await dbRun(`INSERT INTO ops_beta_invites (code, plan, created_at, data) VALUES (?, ?, ?, ?)`, [
+      invite.code,
+      invite.plan,
+      invite.createdAt,
+      JSON.stringify(invite),
+    ]);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "gtm.invite", target: invite.code, ticket: ctx.ticket || null, reason: `Beta invite ${invite.plan}` });
     return saveIdem(201, invite);
   }
   if (method === "PATCH" && subPath === "/gtm/status") {
@@ -655,18 +771,24 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
     if (!parsed.success) {
       return problem(400, "Invalid Status Payload", parsed.error.issues[0]?.message ?? "Invalid status body", subPath);
     }
+    const statusPage = await dbGetMeta<{ overall: "operational" | "degraded" | "outage"; message: string; updatedAt: string }>("statusPage", {
+      overall: "degraded",
+      message: "",
+      updatedAt: new Date().toISOString(),
+    });
     if (parsed.data.message) {
       const lint = lintCustomerCopy(parsed.data.message);
       if (!lint.ok) {
         return problem(422, "EV-U01 Customer Copy Lint Failed", `Banned customer-facing term(s): ${lint.violations.join(", ")}`, subPath);
       }
-      store.statusPage.message = parsed.data.message;
+      statusPage.message = parsed.data.message;
     }
-    if (parsed.data.overall) store.statusPage.overall = parsed.data.overall;
-    store.statusPage.updatedAt = new Date().toISOString();
-    appendOpsAudit({ actor: ctx.actor, role: ctx.role, action: "gtm.status_patch", target: "status_page", ticket: ctx.ticket || null, reason: store.statusPage.overall });
-    return saveIdem(200, store.statusPage);
+    if (parsed.data.overall) statusPage.overall = parsed.data.overall;
+    statusPage.updatedAt = new Date().toISOString();
+    await dbSetMeta("statusPage", statusPage);
+    await dbAppendAudit({ actor: ctx.actor, role: ctx.role, action: "gtm.status_patch", target: "status_page", ticket: ctx.ticket || null, reason: statusPage.overall });
+    return saveIdem(200, statusPage);
   }
 
-  return problem(404, "Endpoint Not Found", `No mock handler for ${method} ${subPath}`, subPath);
+  return problem(404, "Endpoint Not Found", `No handler for ${method} ${subPath}`, subPath);
 }

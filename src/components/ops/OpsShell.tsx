@@ -305,11 +305,11 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
 
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                title="Mock Data · Surface 3 · Internal · not for customers"
+                title="Connected to persistent SQLite / PostgreSQL Ops DB"
                 className="hidden items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300 xl:inline-flex"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                MOCK · S3
+                DB · PERSISTENT
               </span>
 
               <Link
@@ -373,7 +373,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                   @aios/contracts 0.4.2
                 </span>
                 <span className="rounded-full border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
-                  SURFACE 3 · MOCK
+                  SURFACE 3 · SQL DB
                 </span>
                 <span className="rounded-full border border-violet-400/35 bg-violet-500/10 px-2.5 py-0.5 text-[10px] font-medium text-violet-300">
                   REGION: {region.toUpperCase()}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { handleOpsRequest } from "@/lib/api/ops-router";
-import { resetStore } from "@/lib/api/mock/store";
+import { seedOpsDb } from "@/lib/db/ops-db";
 
 function makeReq(
   subPath: string,
@@ -36,8 +36,8 @@ function makeReq(
 }
 
 describe("PRISMX Ops API router (/v2/ops/*)", () => {
-  beforeEach(() => {
-    resetStore();
+  beforeEach(async () => {
+    await seedOpsDb({ reset: true });
   });
 
   it("serves health, SLOs, traffic heatmap, and cost summary", async () => {
