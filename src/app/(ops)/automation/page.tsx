@@ -45,7 +45,7 @@ export default function AutomationPage() {
         POLICY: Don&apos;t market an app until its row is GREEN on reference builds.
       </div>
 
-      <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+      <div className="ops-table-shell">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
             <tr className="border-b border-border">

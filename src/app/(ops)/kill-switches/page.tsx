@@ -53,7 +53,7 @@ export default function KillSwitchesPage() {
       ) : q.isError ? (
         <ErrorState detail={(q.error as Error).message} onRetry={() => q.refetch()} />
       ) : (
-        <div className="ops-panel overflow-x-auto">
+        <div className="ops-table-shell">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
               <tr className="border-b border-border">

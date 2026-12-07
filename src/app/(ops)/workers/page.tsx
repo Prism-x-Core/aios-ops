@@ -37,7 +37,7 @@ export default function WorkersPage() {
         title="Worker & Temporal Queues"
         description="6 bulkhead queues (aios-comms, aios-main, aios-memory, aios-mesh, aios-browser, aios-evals). Max agent step cap: 5."
       />
-      <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+      <div className="ops-table-shell">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
             <tr className="border-b border-border">

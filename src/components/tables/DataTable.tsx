@@ -63,7 +63,7 @@ export function DataTable<T>({
           </button>
         </div>
       )}
-      <div className="overflow-x-auto rounded-panel border border-border-strong bg-surface-1 shadow-[0_4px_18px_rgba(0,0,0,0.38)]">
+      <div className="ops-table-shell">
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 bg-surface-2 font-mono text-[11px] uppercase tracking-wider text-ink-muted shadow-[inset_0_-1px_0_rgba(57,83,67,0.8)]">
             {table.getHeaderGroups().map((hg) => (
@@ -89,7 +89,7 @@ export function DataTable<T>({
             {table.getRowModel().rows.map((row) => (
               <tr key={row.id} className={`${rowHeight} transition-colors hover:bg-surface-2`}>
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-3.5 py-2">
+                  <td key={cell.id} className="px-3.5 py-2.5">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}

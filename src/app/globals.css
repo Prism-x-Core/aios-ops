@@ -58,6 +58,45 @@ body {
   .ops-btn-danger {
     @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-ops border border-sem-danger/60 bg-sem-danger/15 px-3 text-xs font-semibold text-sem-danger transition-all hover:bg-sem-danger/25 disabled:pointer-events-none disabled:opacity-40;
   }
+
+  .ops-table-shell {
+    @apply overflow-x-auto rounded-panel border border-border-strong bg-surface-1 shadow-[0_4px_18px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)];
+  }
+
+  .ops-table-shell table,
+  .ops-panel table {
+    @apply w-full border-collapse text-left text-xs;
+  }
+
+  .ops-table-shell thead,
+  .ops-panel thead {
+    @apply bg-surface-2 font-mono text-[11px] uppercase tracking-wider text-ink-muted;
+  }
+
+  .ops-table-shell thead tr,
+  .ops-panel thead tr {
+    @apply border-b border-border-strong;
+  }
+
+  .ops-table-shell th,
+  .ops-panel th {
+    @apply whitespace-nowrap px-3.5 py-2.5 font-semibold;
+  }
+
+  .ops-table-shell tbody,
+  .ops-panel tbody {
+    @apply divide-y divide-border;
+  }
+
+  .ops-table-shell tbody tr,
+  .ops-panel tbody tr {
+    @apply transition-colors hover:bg-surface-2;
+  }
+
+  .ops-table-shell td,
+  .ops-panel td {
+    @apply px-3.5 py-2.5 align-middle;
+  }
 }
 
 .blocked-hatched {
