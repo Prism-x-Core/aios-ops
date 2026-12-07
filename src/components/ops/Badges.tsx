@@ -16,7 +16,7 @@ export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
   return (
     <span
       title={m.tip}
-      className={`inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${m.cls}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${m.cls}`}
     >
       {m.label}
       <HelpCircle className="h-2.5 w-2.5 opacity-70" />
@@ -37,28 +37,34 @@ export function KpiTile({
 }) {
   return (
     <div
-      className={`rounded-panel border p-3.5 ${
-        alert ? "border-sem-danger/70 bg-sem-danger/10" : "border-border bg-surface-1"
+      className={`flex h-full flex-col justify-between rounded-panel border border-t-2 p-3.5 transition-colors ${
+        alert
+          ? "border-sem-danger/60 border-t-sem-danger bg-sem-danger/10"
+          : metric.provenance === "illustrative"
+            ? "border-border border-t-sem-warn/70 bg-surface-1 hover:border-border-strong"
+            : "border-border border-t-neon/60 bg-surface-1 hover:border-border-strong"
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-ink-muted">{label}</span>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-medium leading-snug text-ink-muted">{label}</span>
         <ProvenanceBadge provenance={metric.provenance} />
       </div>
-      <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="font-mono text-xl font-semibold tabular-nums text-ink">
+      <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <span className="font-mono text-xl font-semibold tabular-nums text-white">
           {metric.value}
           <span className="ml-1 text-xs font-normal text-ink-muted">{metric.unit}</span>
         </span>
         {delta && <span className="font-mono text-[11px] text-ink-muted">{delta}</span>}
       </div>
-      {metric.target !== undefined && (
-        <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-sem-info">
-          <span>
+      <div className="mt-2 min-h-[16px] font-mono text-[11px]">
+        {metric.target !== undefined ? (
+          <span className="text-sem-info">
             TARGET {metric.targetOp ?? ""} {metric.target} {metric.unit}
           </span>
-        </div>
-      )}
+        ) : (
+          <span className="text-ink-faint">No fixed threshold</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -71,7 +77,7 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
     SEV4: "bg-surface-3 text-ink-muted border-border-strong",
   };
   return (
-    <span className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold ${styles[severity]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold ${styles[severity]}`}>
       <AlertTriangle className="h-3 w-3" />
       {severity}
     </span>
@@ -87,7 +93,7 @@ export function RiskBadge({ risk }: { risk: RiskLevel }) {
   };
   const item = map[risk];
   return (
-    <span className={`inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${item.cls}`}>
+    <span className={`inline-flex shrink-0 items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${item.cls}`}>
       {item.label}
     </span>
   );
@@ -95,14 +101,14 @@ export function RiskBadge({ risk }: { risk: RiskLevel }) {
 
 export function PlanBadge({ plan }: { plan: Plan }) {
   const map: Record<Plan, { label: string; cls: string }> = {
-    free_explorer: { label: "FREE", cls: "border-border-strong text-ink-muted" },
-    personal_mesh: { label: "MESH $19", cls: "border-sem-info/40 text-sem-info" },
+    free_explorer: { label: "FREE", cls: "border-border-strong text-ink-muted bg-surface-2" },
+    personal_mesh: { label: "MESH $19", cls: "border-sem-info/40 text-sem-info bg-sem-info/10" },
     autonomous_pro: { label: "PRO $49", cls: "border-neon/50 text-neon bg-neon-deep/40" },
-    team_workspace: { label: "TEAM $99", cls: "border-sem-warn/50 text-sem-warn" },
+    team_workspace: { label: "TEAM $99", cls: "border-sem-warn/50 text-sem-warn bg-sem-warn/10" },
   };
   const m = map[plan];
   return (
-    <span className={`inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] ${m.cls}`}>
+    <span className={`inline-flex shrink-0 items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] ${m.cls}`}>
       {m.label}
     </span>
   );
@@ -117,7 +123,7 @@ export function CompatBadge({ status }: { status: CompatStatus }) {
     UNTESTED: "border-dashed border-border-strong text-ink-muted bg-transparent",
   };
   return (
-    <span className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] ${map[status]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] ${map[status]}`}>
       {status === "GREEN" && <CheckCircle2 className="h-3 w-3" />}
       {status === "RED" && <XCircle className="h-3 w-3" />}
       {status === "BLOCKED" && <ShieldAlert className="h-3 w-3" />}

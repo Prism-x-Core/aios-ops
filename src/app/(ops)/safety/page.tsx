@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { RiskBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { SafetyQueueItem } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -32,12 +33,11 @@ export default function SafetyPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Trust &amp; Safety Queue</h1>
-        <p className="text-xs text-ink-muted">
-          Resolving a queue item never executes or approves the underlying user action. Manual Trust Gate override is forbidden.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="INCIDENTS & SAFETY // ABUSE TRIAGE"
+        title="Trust & Safety Queue"
+        description="Resolving a queue item never executes or approves the underlying user action. Manual Trust Gate override is forbidden."
+      />
 
       {q.isLoading ? (
         <LoadingState rows={6} />

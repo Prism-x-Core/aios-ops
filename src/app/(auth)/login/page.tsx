@@ -24,13 +24,16 @@ export default function OpsLoginPage() {
         <path d="M0 420 H410 L460 470 H880 L940 420 H1200" stroke="#00FF6A" strokeWidth="2" />
       </svg>
 
-      <div className="relative z-10 w-full max-w-md space-y-6 rounded-panel border border-border-strong bg-surface-1 p-7">
-        <div className="space-y-2">
-          <p className="font-display text-xl font-bold tracking-[0.16em] text-white">
-            PRISM<span className="text-neon">X</span> · OPS
+      <div className="ops-panel relative z-10 w-full max-w-md space-y-6 border-t-2 border-t-neon p-7">
+        <div className="space-y-1.5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-neon">
+            INTERNAL CONTROL PLANE
           </p>
-          <p className="font-mono text-xs text-ink-muted">
-            Surface 3 — Internal Operations Control Plane
+          <h1 className="font-display text-2xl font-bold tracking-[0.14em] text-white">
+            PRISM<span className="text-neon">X</span> · OPS
+          </h1>
+          <p className="text-xs text-ink-muted">
+            Surface 3 Fleet Operations — No customer sign-up or impersonation.
           </p>
         </div>
 
@@ -42,7 +45,7 @@ export default function OpsLoginPage() {
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-ops bg-neon text-xs font-semibold text-black hover:bg-neon-hover"
+            className="ops-btn-primary h-10 w-full"
           >
             <ShieldCheck className="h-4 w-4" />
             Continue with Okta SSO
@@ -50,15 +53,15 @@ export default function OpsLoginPage() {
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-ops border border-border-strong bg-surface-2 text-xs font-medium text-ink hover:border-neon/50"
+            className="ops-btn-secondary h-10 w-full"
           >
             <Lock className="h-4 w-4 text-neon" />
             Continue with Google Workspace
           </button>
         </div>
 
-        <div className="rounded-ops border border-border bg-surface-2 p-3 text-xs text-ink-muted">
-          <p className="flex items-center gap-1.5 font-mono text-[11px] text-ink">
+        <div className="rounded-ops border border-border bg-surface-2 p-3.5 text-xs text-ink-muted">
+          <p className="flex items-center gap-1.5 font-mono text-[11px] text-white">
             <Fingerprint className="h-3.5 w-3.5 text-neon" />
             WebAuthn Step-Up Required for Destructive Ops
           </p>
@@ -68,11 +71,10 @@ export default function OpsLoginPage() {
         </div>
       </div>
 
-      {/* 8-Persona Mock SSO Picker Modal */}
       {pickerOpen && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg rounded-panel border border-border-strong bg-surface-1 p-5">
-            <h2 className="font-display text-base font-semibold text-ink">Select Mock Staff Persona</h2>
+          <div className="ops-panel w-full max-w-lg border-t-2 border-t-neon p-5">
+            <h2 className="font-display text-base font-semibold text-white">Select Mock Staff Persona</h2>
             <p className="mt-1 text-xs text-ink-muted">
               Simulates Okta / Google Workspace SSO claim with least-privilege RBAC.
             </p>
@@ -86,10 +88,10 @@ export default function OpsLoginPage() {
                     setSignedIn(true);
                     router.push("/");
                   }}
-                  className="flex items-center justify-between rounded-ops border border-border bg-surface-2 px-3 py-2 text-left hover:border-neon/60"
+                  className="flex items-center justify-between rounded-ops border border-border bg-surface-2 px-3 py-2 text-left transition-colors hover:border-neon/60"
                 >
                   <div>
-                    <p className="text-xs font-semibold text-ink">{p.name}</p>
+                    <p className="text-xs font-semibold text-white">{p.name}</p>
                     <p className="font-mono text-[11px] text-ink-muted">{p.title} · {p.email}</p>
                   </div>
                   <span className="rounded bg-neon-deep/60 px-2 py-0.5 font-mono text-[11px] text-neon">
@@ -102,7 +104,7 @@ export default function OpsLoginPage() {
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="h-8 rounded-ops border border-border-strong px-3 text-xs text-ink-muted"
+                className="ops-btn-secondary"
               >
                 Cancel
               </button>

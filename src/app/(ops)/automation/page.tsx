@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { CompatBadge, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { CompatRow } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -34,12 +35,11 @@ export default function AutomationPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Ghost Fingers &amp; App Compatibility Matrix</h1>
-        <p className="text-xs text-ink-muted">
-          Actuation cascade T1–T5 (DEVICE_AUTOMATION). Banking apps &amp; password managers are hard BLOCKED.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="FLEET // ACTUATION CASCADE"
+        title="Ghost Fingers & App Compatibility Matrix"
+        description="Actuation cascade T1–T5 (DEVICE_AUTOMATION). Banking apps & password managers are hard BLOCKED."
+      />
 
       <div className="rounded-panel border border-sem-warn/50 bg-sem-warn/10 px-4 py-2 font-mono text-xs text-sem-warn">
         POLICY: Don&apos;t market an app until its row is GREEN on reference builds.

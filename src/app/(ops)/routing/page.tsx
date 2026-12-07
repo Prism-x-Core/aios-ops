@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { RouterSlotStatus } from "@/lib/contracts/schemas";
 
 export default function RoutingPage() {
@@ -17,12 +18,11 @@ export default function RoutingPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">AI Routing &amp; Provider Slots</h1>
-        <p className="text-xs text-ink-muted">
-          EV-R01 invariants: os.hardware billed to cloud = 0 · offline Tier 2/3 calls = 0 · plan-cap violations = 0.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="AI // ROUTER & SLOTS"
+        title="AI Routing & Provider Slots"
+        description="EV-R01 invariants: os.hardware billed to cloud = 0 · offline Tier 2/3 calls = 0 · plan-cap violations = 0."
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-panel border border-border bg-surface-1 p-3.5 text-xs">

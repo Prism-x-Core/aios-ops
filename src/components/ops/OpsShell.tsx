@@ -149,24 +149,30 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const allItems = NAV_GROUPS.flatMap((g) => g.items);
+  const activeRoute = allItems.find((it) =>
+    it.href === "/" ? pathname === "/" : pathname.startsWith(it.href)
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
       {/* Permanent MOCK DATA thin strip */}
-      <div className="flex h-6 items-center justify-between border-b border-neon/30 bg-neon-deep/50 px-3 font-mono text-[11px] text-neon">
-        <span>MOCK DATA · Surface 3 · Internal · not for customers</span>
-        <span className="hidden sm:inline">
-          Role: {persona.role} · Env: {region.toUpperCase()} · Density: {density}
+      <div className="flex h-6 items-center justify-between border-b border-neon/25 bg-[#07130C] px-4 font-mono text-[11px] text-neon">
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-neon" />
+          MOCK DATA · Surface 3 · Internal · not for customers
+        </span>
+        <span className="hidden text-ink-muted sm:inline">
+          {persona.name} ({persona.role}) · {region.toUpperCase()} · {density}
         </span>
       </div>
 
       {/* Global Incident & Stale Banners */}
-      <div className="flex items-center justify-between border-b border-orange-500/40 bg-orange-950/35 px-4 py-1.5 text-xs text-orange-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-500/35 bg-orange-950/30 px-4 py-1.5 text-xs text-orange-200">
         <span className="flex items-center gap-2 font-mono">
           <span className="h-2 w-2 animate-pulse rounded-full bg-orange-400" />
           ACTIVE SEV2: INC-1042 — Provider outage on cloud.frontier slot (cloud_tier3 kill switch ON)
         </span>
-        <Link href="/incidents/INC-1042" className="font-mono text-xs text-orange-300 underline">
+        <Link href="/incidents/INC-1042" className="font-mono text-xs text-orange-300 hover:underline">
           Open INC-1042 →
         </Link>
       </div>
@@ -180,14 +186,16 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1">
         {/* Left Sidebar */}
         <aside
-          className={`shrink-0 border-r border-border bg-surface-1 transition-all duration-150 ${
-            collapsed ? "w-14" : "w-60"
+          className={`flex shrink-0 flex-col border-r border-border bg-surface-1 transition-all duration-150 ${
+            collapsed ? "w-14" : "w-64"
           }`}
         >
           <div className="flex h-12 items-center justify-between border-b border-border px-3">
             {!collapsed && (
-              <Link href="/" className="font-display text-sm font-bold tracking-[0.14em] text-white">
-                PRISM<span className="text-neon">X</span> · OPS
+              <Link href="/" className="flex items-center gap-2 font-display text-sm font-bold tracking-[0.14em] text-white">
+                <span>
+                  PRISM<span className="text-neon">X</span> · OPS
+                </span>
               </Link>
             )}
             <button
@@ -200,11 +208,11 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          <nav aria-label="Ops sidebar" className="space-y-4 p-2">
+          <nav aria-label="Ops sidebar" className="flex-1 space-y-4 overflow-y-auto p-2.5">
             {NAV_GROUPS.map((g) => (
               <div key={g.group}>
                 {!collapsed && (
-                  <p className="px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-ink-faint">
+                  <p className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
                     {g.group}
                   </p>
                 )}
@@ -218,18 +226,22 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                         key={item.href}
                         href={item.href}
                         title={item.label}
-                        className={`flex items-center justify-between rounded-ops px-2 py-1.5 text-xs transition ${
+                        className={`flex items-center justify-between rounded-ops px-2.5 py-1.5 text-xs transition-colors ${
                           active
-                            ? "border-l-2 border-l-neon bg-surface-3 font-semibold text-neon"
+                            ? "border-l-2 border-l-neon bg-surface-3 font-semibold text-white"
                             : "text-ink-muted hover:bg-surface-2 hover:text-ink"
                         } ${item.locked ? "opacity-55" : ""}`}
                       >
-                        <span className="flex items-center gap-2 truncate">
-                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-neon" : ""}`} />
                           {!collapsed && <span className="truncate">{item.label}</span>}
                         </span>
                         {!collapsed && (
-                          <span className="rounded bg-surface-2 px-1 font-mono text-[10px] text-ink-faint">
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                              active ? "bg-neon-deep/80 text-neon" : "bg-surface-2 text-ink-faint"
+                            }`}
+                          >
                             {item.phase}
                           </span>
                         )}
@@ -240,28 +252,54 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </nav>
+
+          {!collapsed && (
+            <div className="border-t border-border bg-surface-2/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-white">{persona.name}</p>
+                  <p className="truncate font-mono text-[10px] text-neon">{persona.role}</p>
+                </div>
+                <Link
+                  href="/login"
+                  title="Switch persona / Sign out"
+                  className="rounded-ops border border-border-strong bg-surface-1 p-1.5 text-ink-muted hover:border-neon/50 hover:text-ink"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Header */}
-          <header className="flex h-12 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-1 px-4">
-            <div className="flex items-center gap-2">
+          <header className="sticky top-0 z-30 flex h-12 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-1/95 px-4 backdrop-blur-sm">
+            <div className="flex items-center gap-3">
+              <div className="hidden items-center gap-1.5 font-mono text-xs text-ink-muted md:flex">
+                <span>OPS</span>
+                <span>/</span>
+                <span className="text-white">{activeRoute?.label ?? "Detail"}</span>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="flex h-8 items-center gap-2 rounded-ops border border-border-strong bg-surface-2 px-2.5 text-xs text-ink-muted hover:border-neon/50 hover:text-ink"
+                className="flex h-8 items-center gap-2 rounded-ops border border-border-strong bg-surface-2 px-2.5 text-xs text-ink-muted transition-colors hover:border-neon/50 hover:text-ink"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Search tenants, routes, IDs…</span>
-                <kbd className="rounded bg-surface-3 px-1 font-mono text-[10px]">Ctrl K</kbd>
+                <span className="hidden sm:inline">Search or jump…</span>
+                <kbd className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                  Ctrl K
+                </kbd>
               </button>
 
               <select
                 aria-label="Region filter"
                 value={region}
                 onChange={(e) => setRegion(e.target.value as typeof region)}
-                className="h-8 rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+                className="ops-select"
               >
                 <option value="all">ALL REGIONS</option>
                 <option value="us">US</option>
@@ -272,7 +310,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setPollingPaused(!pollingPaused)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+                className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-border-strong bg-surface-2 px-2.5 font-mono text-xs text-ink hover:border-neon/50"
                 title={pollingPaused ? "Resume 15s polling" : "Pause live polling"}
               >
                 <span className={`h-2 w-2 rounded-full ${pollingPaused ? "bg-ink-faint" : "animate-pulse bg-neon"}`} />
@@ -282,14 +320,12 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Working-under-ticket chip */}
               {editingTicket ? (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     setEditingTicket(false);
                   }}
-                  className="flex items-center gap-1"
                 >
                   <input
                     value={ticket}
@@ -312,37 +348,22 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 </button>
               )}
 
-              <Link
-                href="/kill-switches"
-                className="inline-flex h-8 items-center gap-1.5 rounded-ops border border-sem-danger/60 bg-sem-danger/10 px-2.5 font-mono text-xs font-semibold text-sem-danger hover:bg-sem-danger/20"
-              >
+              <Link href="/kill-switches" className="ops-btn-danger">
                 <AlertOctagon className="h-3.5 w-3.5" />
                 Kill Switch
-              </Link>
-
-              <span className="hidden rounded-ops border border-neon/40 bg-neon-deep/40 px-2 py-1 font-mono text-[11px] text-neon md:inline">
-                {persona.role}
-              </span>
-
-              <Link
-                href="/login"
-                title="Switch persona / Sign out"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-ops border border-border-strong bg-surface-2 text-ink-muted hover:text-ink"
-              >
-                <LogOut className="h-3.5 w-3.5" />
               </Link>
             </div>
           </header>
 
           {/* Main Workspace */}
-          <main className="flex-1 p-4 sm:p-6">{children}</main>
+          <main className="mx-auto w-full max-w-[1600px] flex-1 p-5 sm:p-6">{children}</main>
         </div>
       </div>
 
       {/* Command Palette (Ctrl+K) */}
       {cmdOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 pt-20 p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 p-4 pt-20"
           onClick={(e) => {
             if (e.target === e.currentTarget) setCmdOpen(false);
           }}
@@ -379,7 +400,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
       {/* Floating Dev Mock Toolbar */}
       <div className="fixed bottom-3 left-3 z-40">
         {mockBarOpen ? (
-          <div className="w-72 space-y-2 rounded-panel border border-neon/40 bg-surface-1 p-3 shadow-2xl">
+          <div className="w-72 space-y-2.5 rounded-panel border border-neon/40 bg-surface-1 p-3.5 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-bold text-neon">DEV MOCK TOOLBAR</span>
               <button
@@ -398,7 +419,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                   const found = STAFF_PERSONAS.find((p) => p.id === e.target.value);
                   if (found) setPersona(found);
                 }}
-                className="mt-1 h-7 w-full rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+                className="ops-select mt-1 h-7 w-full"
               >
                 {STAFF_PERSONAS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -413,7 +434,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 <select
                   value={mockForce}
                   onChange={(e) => setMockForce(e.target.value as typeof mockForce)}
-                  className="mt-1 h-7 w-full rounded-ops border border-border-strong bg-surface-2 px-1.5 font-mono text-[11px] text-ink"
+                  className="ops-select mt-1 h-7 w-full px-1.5 text-[11px]"
                 >
                   <option value="">normal</option>
                   <option value="slow">slow (1.4s)</option>
@@ -427,7 +448,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 <select
                   value={density}
                   onChange={(e) => setDensity(e.target.value as typeof density)}
-                  className="mt-1 h-7 w-full rounded-ops border border-border-strong bg-surface-2 px-1.5 font-mono text-[11px] text-ink"
+                  className="ops-select mt-1 h-7 w-full px-1.5 text-[11px]"
                 >
                   <option value="compact">compact (28px)</option>
                   <option value="default">default (32px)</option>
@@ -443,12 +464,12 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                   toast.success("Mock store reset to seed 1337");
                   window.location.reload();
                 }}
-                className="flex flex-1 items-center justify-center gap-1 rounded-ops border border-border-strong bg-surface-2 py-1 font-mono text-[11px] text-ink hover:border-neon"
+                className="ops-btn-secondary h-7 flex-1 font-mono text-[11px]"
               >
                 <RefreshCw className="h-3 w-3" /> Reset Data
               </button>
-              <span className="rounded-ops border border-border px-2 py-1 font-mono text-[10px] text-ink-muted">
-                {can(persona.role, "kill_switch.write") ? "SRE+" : "READ/SCOPED"}
+              <span className="flex items-center rounded-ops border border-border px-2 font-mono text-[10px] text-ink-muted">
+                {can(persona.role, "kill_switch.write") ? "SRE+" : "SCOPED"}
               </span>
             </div>
           </div>

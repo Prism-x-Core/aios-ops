@@ -7,6 +7,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLin
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { KpiTile, ProvenanceBadge, SeverityBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
 import { ConfirmActionModal } from "@/components/ops/Dialogs";
 import type { Incident, KillSwitch, ProvenanceValue } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
@@ -86,29 +87,27 @@ export default function CommandCenterPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold text-ink">Command Center</h1>
-          <p className="text-xs text-ink-muted">
-            Fleet SLOs, active SEV incidents, live kill switches, platform traffic, and internal burn.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 rounded-ops border border-border-strong bg-surface-1 p-1 font-mono text-xs">
-          {(["1h", "24h", "7d"] as const).map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => setWindowVal(w)}
-              className={`rounded-ops px-2.5 py-1 ${
-                windowVal === w ? "bg-neon font-semibold text-black" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {w}
-            </button>
-          ))}
-        </div>
-      </div>
+      <OpsPageHeader
+        eyebrow="OVERVIEW // FLEET TELEMETRY"
+        title="Command Center"
+        description="Fleet SLOs, active SEV incidents, live kill switches, platform traffic, and internal burn."
+        actions={
+          <div className="flex items-center gap-1 rounded-ops border border-border-strong bg-surface-1 p-1 font-mono text-xs">
+            {(["1h", "24h", "7d"] as const).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setWindowVal(w)}
+                className={`rounded-ops px-2.5 py-1 transition-colors ${
+                  windowVal === w ? "bg-neon font-semibold text-black" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {/* Global SLO Strip */}
       {sloQ.isLoading ? (
@@ -116,7 +115,7 @@ export default function CommandCenterPage() {
       ) : sloQ.isError ? (
         <ErrorState detail={(sloQ.error as Error).message} onRetry={() => sloQ.refetch()} />
       ) : sloQ.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           <KpiTile label="API p95" metric={sloQ.data.apiP95Ms} />
           <KpiTile label="SSE Connect" metric={sloQ.data.sseSuccessPct} />
           <KpiTile label="EV-D01 Dispatch" metric={sloQ.data.evD01Pct} />
@@ -132,14 +131,15 @@ export default function CommandCenterPage() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Live Kill-Switch Panel */}
-        <section className="rounded-panel border border-border bg-surface-1 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-ink">Live Kill Switches</h2>
+        <OpsPanel
+          title="Live Kill Switches"
+          accent="danger"
+          action={
             <Link href="/kill-switches" className="font-mono text-xs text-neon hover:underline">
               Full console →
             </Link>
-          </div>
+          }
+        >
           {ksQ.isLoading ? (
             <LoadingState rows={4} />
           ) : (
@@ -147,15 +147,15 @@ export default function CommandCenterPage() {
               {(ksQ.data?.items ?? []).slice(0, 6).map((ks) => (
                 <div
                   key={ks.key}
-                  className={`flex items-center justify-between gap-3 rounded-ops border px-3 py-2 ${
+                  className={`flex items-center justify-between gap-3 rounded-ops border px-3 py-2 transition-colors ${
                     ks.enabled
                       ? "border-sem-danger/60 bg-sem-danger/10"
-                      : "border-border bg-surface-2"
+                      : "border-border bg-surface-2 hover:border-border-strong"
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-ink">{ks.key}</span>
+                      <span className="font-mono text-xs font-semibold text-white">{ks.key}</span>
                       <span className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
                         {ks.scope}
                       </span>
@@ -179,16 +179,15 @@ export default function CommandCenterPage() {
               ))}
             </div>
           )}
-        </section>
+        </OpsPanel>
 
-        {/* Active Incidents & On-Call Pager */}
-        <section className="rounded-panel border border-border bg-surface-1 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-ink">Active Incidents &amp; Pager</h2>
-            <span className="font-mono text-[11px] text-neon">
-              On-call: Marcus Vance (ACK ✓)
-            </span>
-          </div>
+        <OpsPanel
+          title="Active Incidents & Pager"
+          accent="warn"
+          action={
+            <span className="font-mono text-[11px] text-neon">On-call: Marcus Vance (ACK ✓)</span>
+          }
+        >
           {incQ.isLoading ? (
             <LoadingState rows={4} />
           ) : (
@@ -200,49 +199,50 @@ export default function CommandCenterPage() {
                   <Link
                     key={inc.id}
                     href={`/incidents/${inc.id}`}
-                    className="flex items-center justify-between gap-3 rounded-ops border border-border bg-surface-2 px-3 py-2 hover:border-neon/50"
+                    className="flex items-center justify-between gap-3 rounded-ops border border-border bg-surface-2 px-3 py-2 transition-colors hover:border-neon/50"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <SeverityBadge severity={inc.severity} />
-                        <span className="font-mono text-xs font-semibold text-ink">{inc.id}</span>
+                        <span className="font-mono text-xs font-semibold text-white">{inc.id}</span>
                       </div>
                       <p className="mt-1 truncate text-xs text-ink-muted">{inc.title}</p>
                     </div>
-                    <span className="shrink-0 font-mono text-[11px] text-sem-warn">{inc.status}</span>
+                    <span className="shrink-0 rounded bg-surface-3 px-2 py-0.5 font-mono text-[11px] text-sem-warn">
+                      {inc.status}
+                    </span>
                   </Link>
                 ))}
             </div>
           )}
-        </section>
+        </OpsPanel>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Traffic Heatmap */}
-        <section className="rounded-panel border border-border bg-surface-1 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-sm font-semibold text-ink">Platform Traffic Heatmap</h2>
-              <ProvenanceBadge provenance="mock" />
-            </div>
+        <OpsPanel
+          title="Platform Traffic Heatmap"
+          accent="info"
+          badge={<ProvenanceBadge provenance="mock" />}
+          action={
             <div className="flex gap-1 font-mono text-[11px]">
               <button
                 type="button"
                 onClick={() => setHeatMetric("requests")}
-                className={`rounded px-2 py-0.5 ${heatMetric === "requests" ? "bg-neon text-black" : "bg-surface-2 text-ink-muted"}`}
+                className={`rounded px-2 py-0.5 ${heatMetric === "requests" ? "bg-neon font-semibold text-black" : "bg-surface-2 text-ink-muted"}`}
               >
                 requests
               </button>
               <button
                 type="button"
                 onClick={() => setHeatMetric("errors")}
-                className={`rounded px-2 py-0.5 ${heatMetric === "errors" ? "bg-sem-danger text-white" : "bg-surface-2 text-ink-muted"}`}
+                className={`rounded px-2 py-0.5 ${heatMetric === "errors" ? "bg-sem-danger font-semibold text-white" : "bg-surface-2 text-ink-muted"}`}
               >
                 errors
               </button>
             </div>
-          </div>
-          <div className="grid grid-cols-7 gap-1 font-mono text-[11px]">
+          }
+        >
+          <div className="grid grid-cols-7 gap-1.5 font-mono text-[11px]">
             <div />
             {["00h", "04h", "08h", "12h", "16h", "20h"].map((s) => (
               <div key={s} className="text-center text-ink-faint">{s}</div>
@@ -276,17 +276,14 @@ export default function CommandCenterPage() {
               </div>
             ))}
           </div>
-        </section>
+        </OpsPanel>
 
-        {/* Cost Burn vs Revenue */}
-        <section className="rounded-panel border border-border bg-surface-1 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-sm font-semibold text-ink">Internal Cost Burn vs Revenue</h2>
-              <ProvenanceBadge provenance="mock" />
-            </div>
-            <span className="font-mono text-[11px] text-sem-info">Margin Target ≥ 70%</span>
-          </div>
+        <OpsPanel
+          title="Internal Cost Burn vs Revenue"
+          accent="neon"
+          badge={<ProvenanceBadge provenance="mock" />}
+          action={<span className="font-mono text-[11px] text-sem-info">Margin Target ≥ 70%</span>}
+        >
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={costQ.data?.series ?? []}>
@@ -301,7 +298,7 @@ export default function CommandCenterPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </section>
+        </OpsPanel>
       </div>
 
       <ConfirmActionModal

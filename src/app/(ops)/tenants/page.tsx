@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { PlanBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { Tenant } from "@/lib/contracts/schemas";
 
 export default function TenantsPage() {
@@ -24,24 +25,23 @@ export default function TenantsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Tenants Directory</h1>
-        <p className="text-xs text-ink-muted">
-          PII masked by default. Search by tenant ID, masked/hashed email, or scenario ID.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="CUSTOMERS // DIRECTORY"
+        title="Tenants Directory"
+        description="PII masked by default. Search by tenant ID, masked/hashed email, or scenario ID."
+      />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="ops-panel flex flex-wrap gap-2 p-3">
         <input
           value={qParam}
           onChange={(e) => setQParam(e.target.value)}
           placeholder="Search tenant id or email…"
-          className="h-8 w-64 rounded-ops border border-border-strong bg-surface-2 px-3 text-xs text-ink"
+          className="ops-input w-64"
         />
         <select
           value={planParam}
           onChange={(e) => setPlanParam(e.target.value)}
-          className="h-8 rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+          className="ops-select"
         >
           <option value="">All Plans</option>
           <option value="free_explorer">Free Explorer</option>
@@ -56,18 +56,18 @@ export default function TenantsPage() {
       ) : q.isError ? (
         <ErrorState detail={(q.error as Error).message} onRetry={() => q.refetch()} />
       ) : (
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+        <div className="ops-panel overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
               <tr className="border-b border-border">
-                <th className="px-3 py-2">Tenant ID</th>
-                <th className="px-3 py-2">Masked Email</th>
-                <th className="px-3 py-2">Initials</th>
-                <th className="px-3 py-2">Plan</th>
-                <th className="px-3 py-2">Devices</th>
-                <th className="px-3 py-2">Region</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Flags</th>
+                <th className="px-3 py-2.5">Tenant ID</th>
+                <th className="px-3 py-2.5">Masked Email</th>
+                <th className="px-3 py-2.5">Initials</th>
+                <th className="px-3 py-2.5">Plan</th>
+                <th className="px-3 py-2.5">Devices</th>
+                <th className="px-3 py-2.5">Region</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Flags</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -79,11 +79,11 @@ export default function TenantsPage() {
                     </Link>
                   </td>
                   <td className="px-3 py-2 font-mono text-ink-muted">{t.maskedEmail}</td>
-                  <td className="px-3 py-2 font-mono text-ink">{t.initials}</td>
+                  <td className="px-3 py-2 font-mono text-white">{t.initials}</td>
                   <td className="px-3 py-2"><PlanBadge plan={t.plan} /></td>
                   <td className="px-3 py-2 font-mono text-ink-muted">{t.deviceCount}/{t.deviceLimit}</td>
                   <td className="px-3 py-2 font-mono text-ink-muted">{t.region}</td>
-                  <td className="px-3 py-2 font-mono text-ink">{t.status}</td>
+                  <td className="px-3 py-2 font-mono text-white">{t.status}</td>
                   <td className="px-3 py-2 font-mono text-[10px]">
                     {t.fairUseFlag && <span className="mr-1 rounded bg-sem-warn/20 px-1.5 py-0.5 text-sem-warn">FAIR-USE</span>}
                     {t.taintedFlag && <span className="rounded bg-sem-danger/20 px-1.5 py-0.5 text-sem-danger">TAINTED</span>}

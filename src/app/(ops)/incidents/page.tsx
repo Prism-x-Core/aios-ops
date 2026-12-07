@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { SeverityBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { Incident } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -37,31 +38,29 @@ export default function IncidentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold text-ink">Incidents &amp; Runbooks</h1>
-          <p className="text-xs text-ink-muted">SEV1–SEV4 fleet incident tracker and OPS_RUNBOOK checklists.</p>
-        </div>
-      </div>
+      <OpsPageHeader
+        eyebrow="INCIDENTS & SAFETY // ON-CALL"
+        title="Incidents & Runbooks"
+        description="SEV1–SEV4 fleet incident tracker and interactive OPS_RUNBOOK checklists."
+      />
 
-      {/* Open Incident Form */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (title.trim()) openMut.mutate();
         }}
-        className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface-1 p-3"
+        className="ops-panel flex flex-wrap items-center gap-2 p-3"
       >
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="New incident title…"
-          className="h-8 min-w-[240px] flex-1 rounded-ops border border-border-strong bg-surface-2 px-3 text-xs text-ink"
+          className="ops-input min-w-[240px] flex-1"
         />
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as typeof severity)}
-          className="h-8 rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+          className="ops-select"
         >
           <option value="SEV1">SEV1 (Immediate page)</option>
           <option value="SEV2">SEV2 (&gt;15m outage)</option>
@@ -72,7 +71,7 @@ export default function IncidentsPage() {
           type="submit"
           disabled={!canWrite || !ticket.trim() || !title.trim()}
           title={!canWrite ? "Requires ops_sre" : !ticket.trim() ? "Set ticket ID in header" : "Open incident"}
-          className="h-8 rounded-ops bg-neon px-3 text-xs font-semibold text-black disabled:opacity-40"
+          className="ops-btn-primary"
         >
           Open Incident
         </button>
@@ -83,17 +82,17 @@ export default function IncidentsPage() {
       ) : q.isError ? (
         <ErrorState detail={(q.error as Error).message} onRetry={() => q.refetch()} />
       ) : (
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+        <div className="ops-panel overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
               <tr className="border-b border-border">
-                <th className="px-3 py-2">ID</th>
-                <th className="px-3 py-2">Severity</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Title</th>
-                <th className="px-3 py-2">Commander</th>
-                <th className="px-3 py-2">Scope</th>
-                <th className="px-3 py-2">Ticket</th>
+                <th className="px-3 py-2.5">ID</th>
+                <th className="px-3 py-2.5">Severity</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Title</th>
+                <th className="px-3 py-2.5">Commander</th>
+                <th className="px-3 py-2.5">Scope</th>
+                <th className="px-3 py-2.5">Ticket</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -105,7 +104,7 @@ export default function IncidentsPage() {
                     </Link>
                   </td>
                   <td className="px-3 py-2"><SeverityBadge severity={inc.severity} /></td>
-                  <td className="px-3 py-2 font-mono text-ink">{inc.status}</td>
+                  <td className="px-3 py-2 font-mono text-white">{inc.status}</td>
                   <td className="px-3 py-2 text-ink">{inc.title}</td>
                   <td className="px-3 py-2 text-ink-muted">{inc.commander}</td>
                   <td className="px-3 py-2 font-mono text-[11px] text-ink-muted">{inc.affectedScope}</td>

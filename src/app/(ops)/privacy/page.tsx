@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { Tenant } from "@/lib/contracts/schemas";
 
 export default function PrivacyPage() {
@@ -26,12 +27,11 @@ export default function PrivacyPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Privacy &amp; Memory Ops</h1>
-        <p className="text-xs text-ink-muted">
-          Right-to-be-Forgotten delete cascade &amp; volatile audio/frame retention probes (must equal 0 durable).
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="GOVERNANCE // ZERO-KNOWLEDGE"
+        title="Privacy & Memory Ops"
+        description="Right-to-be-Forgotten delete cascade & volatile audio/frame retention probes (must equal 0 durable)."
+      />
 
       <div
         className={`flex flex-wrap items-center justify-between gap-4 rounded-panel border p-4 ${

@@ -5,6 +5,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { CustomerCopyComposer } from "@/components/ops/Dialogs";
 import { LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import { toast } from "sonner";
 
 export default function GtmPage() {
@@ -24,12 +25,11 @@ export default function GtmPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">GTM &amp; Status Tools</h1>
-        <p className="text-xs text-ink-muted">
-          In-Island upsell copy experiments, beta invite codes, and status-page publisher (EV-U01 lint enforced).
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="COMMERCIAL // GROWTH"
+        title="GTM & Status Tools"
+        description="In-Island upsell copy experiments, beta invite codes, and status-page publisher (EV-U01 lint enforced)."
+      />
 
       <div className="rounded-panel border border-border bg-surface-1 p-4">
         <h2 className="mb-2 font-display text-sm font-semibold text-ink">

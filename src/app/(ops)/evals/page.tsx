@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
 import type { EvalSuite, ModelPack } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -43,21 +44,19 @@ export default function EvalsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold text-ink">Evals &amp; Quality Lab</h1>
-          <p className="text-xs text-ink-muted">
-            Release requires green nightly on MVP spine. EV-N01 must equal 100% for promotion.
-          </p>
-        </div>
-      </div>
+      <OpsPageHeader
+        eyebrow="AI // QUALITY GATES"
+        title="Evals & Quality Lab"
+        description="Release requires green nightly on MVP spine. EV-N01 must equal 100% for promotion."
+      />
 
       {suitesQ.isLoading ? (
         <LoadingState rows={8} />
       ) : suitesQ.isError ? (
         <ErrorState detail={(suitesQ.error as Error).message} onRetry={() => suitesQ.refetch()} />
       ) : (
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+        <OpsPanel title="Evaluation Suites (8 Core Gates)" accent="neon">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
               <tr className="border-b border-border">
@@ -111,14 +110,11 @@ export default function EvalsPage() {
             </tbody>
           </table>
         </div>
+        </OpsPanel>
       )}
 
-      {/* Prompt / Model / Edge Packs */}
-      <section className="space-y-3">
-        <h2 className="font-display text-sm font-semibold text-ink">
-          Prompt, Classifier &amp; Edge Checkpoint (AIOS-Nano) Packs
-        </h2>
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+      <OpsPanel title="Prompt, Classifier & Edge Checkpoint (AIOS-Nano) Packs" accent="info">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
               <tr className="border-b border-border">
@@ -167,7 +163,7 @@ export default function EvalsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </OpsPanel>
     </div>
   );
 }

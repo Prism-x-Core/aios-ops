@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState, ErrorState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { BreakGlassRequest, OpsAuditEntry } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -37,17 +38,16 @@ export default function SecurityPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold text-ink">Security &amp; Compliance</h1>
-          <p className="text-xs text-ink-muted">
-            Append-only Ops Audit Log, dual-control Break-Glass queue, and COMPLIANCE §6 launch checklist.
-          </p>
-        </div>
-        <span className="rounded-ops border border-neon/40 bg-neon-deep/40 px-2.5 py-1 font-mono text-xs text-neon">
-          append-only ✓
-        </span>
-      </div>
+      <OpsPageHeader
+        eyebrow="GOVERNANCE // AUDIT & RBAC"
+        title="Security & Compliance"
+        description="Append-only Ops Audit Log, dual-control Break-Glass queue, and COMPLIANCE §6 launch checklist."
+        actions={
+          <span className="rounded-ops border border-neon/40 bg-neon-deep/40 px-2.5 py-1 font-mono text-xs text-neon">
+            append-only ✓
+          </span>
+        }
+      />
 
       <div className="flex gap-2 border-b border-border pb-2 font-mono text-xs">
         <button

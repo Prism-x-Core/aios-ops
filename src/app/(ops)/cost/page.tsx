@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { KpiTile, ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
 import type { ProvenanceValue } from "@/lib/contracts/schemas";
 
 export default function CostPage() {
@@ -24,12 +25,11 @@ export default function CostPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Cost &amp; Margin (Internal Only)</h1>
-        <p className="text-xs text-ink-muted">
-          Never expose these meters in Surface 2 or customer copy.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="COMMERCIAL // UNIT ECONOMICS"
+        title="Cost & Margin (Internal Only)"
+        description="Never expose these meters in Surface 2 or customer copy."
+      />
 
       {q.data && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -40,15 +40,15 @@ export default function CostPage() {
         </div>
       )}
 
-      <div className="rounded-panel border border-sem-warn/40 bg-sem-warn/10 p-4 text-xs text-sem-warn">
-        <div className="flex items-center gap-2 font-mono font-semibold">
-          <ProvenanceBadge provenance="illustrative" />
-          <span>Historical Design Scenario &amp; Kill Criterion</span>
-        </div>
-        <p className="mt-1.5 text-ink">
+      <OpsPanel
+        title="Historical Design Scenario & Kill Criterion"
+        accent="warn"
+        badge={<ProvenanceBadge provenance="illustrative" />}
+      >
+        <p className="text-xs text-ink">
           Kill criterion: if median COGS &gt; $7 on Personal Mesh without product change → raise price, tighten caps, or improve edge offload.
         </p>
-      </div>
+      </OpsPanel>
     </div>
   );
 }

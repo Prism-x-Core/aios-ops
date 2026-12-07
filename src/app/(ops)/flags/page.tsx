@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { FeatureFlag } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -34,12 +35,11 @@ export default function FlagsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Flags &amp; Experiments</h1>
-        <p className="text-xs text-ink-muted">
-          Experiments must not change Trust Gate risk levels, weaken Never-Guess, or introduce token copy.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="COMMERCIAL // ROLLOUTS"
+        title="Flags & Experiments"
+        description="Experiments must not change Trust Gate risk levels, weaken Never-Guess, or introduce token copy."
+      />
       <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">

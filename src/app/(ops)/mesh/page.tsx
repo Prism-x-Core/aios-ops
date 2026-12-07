@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { Device } from "@/lib/contracts/schemas";
 
 export default function MeshPage() {
@@ -17,12 +18,11 @@ export default function MeshPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Mesh &amp; Devices Fleet</h1>
-        <p className="text-xs text-ink-muted">
-          WAN relay sees routing metadata only. Overlay crash rate &amp; FPS use the MEASURED provenance slot.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="FLEET // DEVICE FABRIC"
+        title="Mesh & Devices Fleet"
+        description="WAN relay sees routing metadata only. Overlay crash rate & FPS use the MEASURED provenance slot."
+      />
 
       <div className="grid gap-3 sm:grid-cols-4">
         {[

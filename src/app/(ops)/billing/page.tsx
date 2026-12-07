@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { PlanBadge, ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
+import { OpsPageHeader } from "@/components/ops/PageHeader";
 import type { Subscription } from "@/lib/contracts/schemas";
 
 export default function BillingPage() {
@@ -17,15 +18,16 @@ export default function BillingPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold text-ink">Billing &amp; Subscriptions</h1>
-          <p className="text-xs text-ink-muted">
-            Stripe mirror — capability plans only. Stripe → entitlement propagation target: &lt;100 ms{" "}
-            <ProvenanceBadge provenance="target" />
-          </p>
-        </div>
-      </div>
+      <OpsPageHeader
+        eyebrow="COMMERCIAL // SUBSCRIPTIONS"
+        title="Billing & Subscriptions"
+        description="Stripe mirror — capability plans only."
+        actions={
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-sem-info">
+            Entitlement propagation &lt;100 ms <ProvenanceBadge provenance="target" />
+          </span>
+        }
+      />
 
       <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
         <table className="w-full text-left text-xs">

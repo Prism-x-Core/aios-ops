@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { TrustGatePath, CustomerCopyComposer } from "@/components/ops/Dialogs";
+import { OpsPageHeader, OpsPanel } from "@/components/ops/PageHeader";
 import type { Tenant } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -31,15 +32,13 @@ export default function SupportPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-xl font-bold text-ink">Support Workspace</h1>
-        <p className="text-xs text-ink-muted">
-          Ticket deep-link, read-only Reproduce Dispatch, and EV-U01 linted outage banner composer.
-        </p>
-      </div>
+      <OpsPageHeader
+        eyebrow="CUSTOMERS // TRIAGE & SHADOW"
+        title="Support Workspace"
+        description="Ticket deep-link, read-only Reproduce Dispatch, and EV-U01 linted outage banner composer."
+      />
 
-      <section className="rounded-panel border border-border bg-surface-1 p-4">
-        <h2 className="font-display text-sm font-semibold text-ink">Ticket Deep-Link</h2>
+      <OpsPanel title="Ticket Deep-Link" accent="neon">
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input
             value={extId}
@@ -60,35 +59,32 @@ export default function SupportPage() {
             {ticketQ.data.tenant.maskedEmail} · Plan: {ticketQ.data.tenant.plan}
           </p>
         )}
-      </section>
+      </OpsPanel>
 
-      <section className="rounded-panel border border-border bg-surface-1 p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-sm font-semibold text-ink">
-            Reproduce Dispatch (Read-Only Replay on Recorded Metadata)
-          </h2>
+      <OpsPanel
+        title="Reproduce Dispatch (Read-Only Replay on Recorded Metadata)"
+        accent="info"
+        action={
           <input
             value={replayId}
             onChange={(e) => setReplayId(e.target.value)}
-            className="h-7 w-40 rounded-ops border border-border-strong bg-surface-2 px-2 font-mono text-xs text-ink"
+            className="ops-input h-7 w-40 font-mono"
           />
-        </div>
+        }
+      >
         <TrustGatePath verdict="CONFIRM" />
         <p className="mt-3 font-mono text-xs text-ink-muted">
           Diff ({replayId}): requires_disambiguation=true · intent_class=comms.send · risk_level=2 · nothing executed.
         </p>
-      </section>
+      </OpsPanel>
 
-      <section className="rounded-panel border border-border bg-surface-1 p-4">
-        <h2 className="mb-2 font-display text-sm font-semibold text-ink">
-          Outage Banner Composer (Customer-Copy Lint)
-        </h2>
+      <OpsPanel title="Outage Banner Composer (Customer-Copy Lint)" accent="warn">
         <CustomerCopyComposer
           disabled={!canBanner}
           initialText="Messaging automation temporarily paused"
           onPublish={(txt) => bannerMut.mutate(txt)}
         />
-      </section>
+      </OpsPanel>
     </div>
   );
 }
