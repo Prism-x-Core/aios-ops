@@ -5,6 +5,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { FeatureFlag } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -17,6 +18,7 @@ export default function FlagsPage() {
     queryKey: ["flags", ctx.mockForce],
     queryFn: () => opsFetch<{ items: FeatureFlag[] }>("/flags", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   const mut = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) =>
@@ -54,7 +56,7 @@ export default function FlagsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {(q.data?.items ?? []).map((f) => (
+            {pg.paginated.map((f) => (
               <tr key={f.key} className="hover:bg-surface-2">
                 <td className="px-3 py-2 font-mono font-semibold text-ink">{f.key}</td>
                 <td className="px-3 py-2 font-mono text-ink-muted">{f.type}</td>
@@ -77,6 +79,16 @@ export default function FlagsPage() {
             ))}
           </tbody>
         </table>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          start={pg.start}
+          end={pg.end}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { SeverityBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { Incident } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -21,6 +22,7 @@ export default function IncidentsPage() {
     queryKey: ["incidents", ctx.mockForce],
     queryFn: () => opsFetch<{ items: Incident[] }>("/incidents", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   const openMut = useMutation({
     mutationFn: () =>
@@ -96,7 +98,7 @@ export default function IncidentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(q.data?.items ?? []).map((inc) => (
+              {pg.paginated.map((inc) => (
                 <tr key={inc.id} className="hover:bg-surface-2">
                   <td className="px-3 py-2 font-mono font-semibold">
                     <Link href={`/incidents/${inc.id}`} className="text-neon hover:underline">
@@ -113,6 +115,16 @@ export default function IncidentsPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            total={pg.total}
+            start={pg.start}
+            end={pg.end}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
         </div>
       )}
     </div>

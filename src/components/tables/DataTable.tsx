@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
@@ -11,15 +12,18 @@ import {
 } from "@tanstack/react-table";
 import { ArrowUpDown, Download } from "lucide-react";
 import { useOps } from "@/components/ops/OpsProvider";
+import { TablePagination } from "@/components/tables/TablePagination";
 
 export function DataTable<T>({
   data,
   columns,
   exportName,
+  defaultPageSize = 10,
 }: {
   data: T[];
   columns: ColumnDef<T, unknown>[];
   exportName?: string;
+  defaultPageSize?: number;
 }) {
   const { density } = useOps();
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -27,10 +31,12 @@ export function DataTable<T>({
   const table = useReactTable({
     data,
     columns,
+    initialState: { pagination: { pageSize: defaultPageSize } },
     state: { sorting },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
   });
 
   const rowHeight = density === "compact" ? "h-7" : density === "comfortable" ? "h-10" : "h-8";
@@ -97,6 +103,16 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
+        <TablePagination
+          page={table.getState().pagination.pageIndex + 1}
+          totalPages={Math.max(1, table.getPageCount())}
+          total={data.length}
+          start={data.length === 0 ? 0 : table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}
+          end={Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, data.length)}
+          pageSize={table.getState().pagination.pageSize}
+          onPageChange={(next) => table.setPageIndex(next - 1)}
+          onPageSizeChange={(nextSize) => table.setPageSize(nextSize)}
+        />
       </div>
     </div>
   );

@@ -165,7 +165,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1">
         {/* Left Sidebar */}
         <aside
-          className={`flex shrink-0 flex-col border-r border-border-strong bg-[#080E0A] shadow-[4px_0_24px_rgba(0,0,0,0.48)] transition-all duration-150 ${
+          className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-border-strong bg-[#080E0A] shadow-[4px_0_24px_rgba(0,0,0,0.48)] transition-all duration-150 ${
             collapsed ? "w-16" : "w-64"
           }`}
         >

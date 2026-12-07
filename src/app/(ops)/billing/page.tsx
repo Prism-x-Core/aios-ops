@@ -5,6 +5,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { PlanBadge, ProvenanceBadge, LoadingState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { Subscription } from "@/lib/contracts/schemas";
 
 export default function BillingPage() {
@@ -13,6 +14,7 @@ export default function BillingPage() {
     queryKey: ["billing-subs", ctx.mockForce],
     queryFn: () => opsFetch<{ items: Subscription[] }>("/billing/subscriptions", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   if (q.isLoading) return <LoadingState rows={8} />;
 
@@ -43,7 +45,7 @@ export default function BillingPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {(q.data?.items ?? []).map((s) => (
+            {pg.paginated.map((s) => (
               <tr key={s.id} className="hover:bg-surface-2">
                 <td className="px-3 py-2 font-mono text-ink">{s.id}</td>
                 <td className="px-3 py-2 font-mono text-neon">{s.tenantId}</td>
@@ -58,6 +60,16 @@ export default function BillingPage() {
             ))}
           </tbody>
         </table>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          start={pg.start}
+          end={pg.end}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
     </div>
   );

@@ -69,7 +69,7 @@ body {
 
   .ops-table-shell table,
   .ops-panel table {
-    @apply w-full border-collapse text-left text-xs;
+    @apply w-full border-collapse text-left text-[13px];
   }
 
   .ops-table-shell thead,
@@ -84,7 +84,7 @@ body {
 
   .ops-table-shell th,
   .ops-panel th {
-    @apply whitespace-nowrap px-3.5 py-2.5 font-semibold;
+    @apply whitespace-nowrap px-4 py-3 font-semibold;
   }
 
   .ops-table-shell tbody,
@@ -92,14 +92,19 @@ body {
     @apply divide-y divide-border;
   }
 
+  .ops-table-shell tbody tr:nth-child(even),
+  .ops-panel tbody tr:nth-child(even) {
+    background-color: rgba(20, 31, 25, 0.38);
+  }
+
   .ops-table-shell tbody tr,
   .ops-panel tbody tr {
-    @apply transition-colors hover:bg-surface-2;
+    @apply transition-colors hover:bg-surface-3;
   }
 
   .ops-table-shell td,
   .ops-panel td {
-    @apply px-3.5 py-2.5 align-middle;
+    @apply px-4 py-3 align-middle leading-snug;
   }
 }
 

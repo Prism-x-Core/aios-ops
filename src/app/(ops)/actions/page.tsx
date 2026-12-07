@@ -6,6 +6,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { RiskBadge, LoadingState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { ActionRecord } from "@/lib/contracts/schemas";
 
 export default function ActionsPage() {
@@ -14,6 +15,7 @@ export default function ActionsPage() {
     queryKey: ["actions", ctx.mockForce],
     queryFn: () => opsFetch<{ items: ActionRecord[] }>("/actions", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   if (q.isLoading) return <LoadingState rows={8} />;
 
@@ -38,7 +40,7 @@ export default function ActionsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {(q.data?.items ?? []).slice(0, 60).map((a) => (
+            {pg.paginated.map((a) => (
               <tr key={a.id} className="hover:bg-surface-2">
                 <td className="px-3 py-2 font-mono font-semibold">
                   <Link href={`/actions/${a.id}`} className="text-neon hover:underline">{a.id}</Link>
@@ -53,6 +55,16 @@ export default function ActionsPage() {
             ))}
           </tbody>
         </table>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          start={pg.start}
+          end={pg.end}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
     </div>
   );

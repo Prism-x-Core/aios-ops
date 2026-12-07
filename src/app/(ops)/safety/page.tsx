@@ -5,6 +5,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { RiskBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { SafetyQueueItem } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -17,6 +18,7 @@ export default function SafetyPage() {
     queryKey: ["safety-queue", ctx.mockForce],
     queryFn: () => opsFetch<{ items: SafetyQueueItem[] }>("/safety/queue", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   const resolveMut = useMutation({
     mutationFn: (vars: { id: string; decision: "allow" | "block" | "need_more" }) =>
@@ -59,7 +61,7 @@ export default function SafetyPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(q.data?.items ?? []).slice(0, 25).map((item) => (
+              {pg.paginated.map((item) => (
                 <tr key={item.id} className="hover:bg-surface-2">
                   <td className="px-3 py-2 font-mono text-ink">{item.id}</td>
                   <td className="px-3 py-2 font-mono text-neon">{item.tenantId}</td>
@@ -88,6 +90,16 @@ export default function SafetyPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            total={pg.total}
+            start={pg.start}
+            end={pg.end}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { WorkerJob } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -17,6 +18,7 @@ export default function WorkersPage() {
     queryKey: ["worker-jobs", ctx.mockForce],
     queryFn: () => opsFetch<{ items: WorkerJob[] }>("/workers/jobs", ctx),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   const mut = useMutation({
     mutationFn: (vars: { id: string; op: "replay" | "terminate" }) =>
@@ -51,7 +53,7 @@ export default function WorkersPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {(q.data?.items ?? []).map((j) => (
+            {pg.paginated.map((j) => (
               <tr key={j.id} className="hover:bg-surface-2">
                 <td className="px-3 py-2 font-mono text-ink">{j.id}</td>
                 <td className="px-3 py-2 font-mono text-ink-muted">{j.jobType}</td>
@@ -85,6 +87,16 @@ export default function WorkersPage() {
             ))}
           </tbody>
         </table>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          start={pg.start}
+          end={pg.end}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
     </div>
   );

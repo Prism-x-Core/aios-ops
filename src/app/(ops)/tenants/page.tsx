@@ -7,6 +7,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps } from "@/components/ops/OpsProvider";
 import { PlanBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { Tenant } from "@/lib/contracts/schemas";
 
 export default function TenantsPage() {
@@ -22,6 +23,7 @@ export default function TenantsPage() {
         ctx
       ),
   });
+  const pg = useTablePagination(q.data?.items ?? [], 10);
 
   return (
     <div className="space-y-5">
@@ -71,7 +73,7 @@ export default function TenantsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(q.data?.items ?? []).map((t) => (
+              {pg.paginated.map((t) => (
                 <tr key={t.id} className="hover:bg-surface-2">
                   <td className="px-3 py-2 font-mono font-semibold">
                     <Link href={`/tenants/${t.id}`} className="text-neon hover:underline">
@@ -92,6 +94,16 @@ export default function TenantsPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            total={pg.total}
+            start={pg.start}
+            end={pg.end}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
         </div>
       )}
     </div>

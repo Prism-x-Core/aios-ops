@@ -6,6 +6,7 @@ import { opsFetch } from "@/lib/api/ops-api";
 import { useOps, useCan } from "@/components/ops/OpsProvider";
 import { LoadingState, ErrorState } from "@/components/ops/Badges";
 import { OpsPageHeader } from "@/components/ops/PageHeader";
+import { TablePagination, useTablePagination } from "@/components/tables/TablePagination";
 import type { BreakGlassRequest, OpsAuditEntry } from "@/lib/contracts/schemas";
 import { toast } from "sonner";
 
@@ -19,6 +20,7 @@ export default function SecurityPage() {
     queryKey: ["ops-audit", ctx.mockForce],
     queryFn: () => opsFetch<{ items: OpsAuditEntry[] }>("/staff/audit", ctx),
   });
+  const auditPg = useTablePagination(auditQ.data?.items ?? [], 10);
 
   const bgQ = useQuery({
     queryKey: ["break-glass-queue", ctx.mockForce],
@@ -93,7 +95,7 @@ export default function SecurityPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {(auditQ.data?.items ?? []).slice(0, 60).map((e) => (
+                {auditPg.paginated.map((e) => (
                   <tr key={e.id} className="hover:bg-surface-2">
                     <td className="px-3 py-1.5 font-mono text-[11px] text-ink-muted">{e.ts}</td>
                     <td className="px-3 py-1.5 font-mono text-ink">{e.actor}</td>
@@ -106,6 +108,16 @@ export default function SecurityPage() {
                 ))}
               </tbody>
             </table>
+            <TablePagination
+              page={auditPg.page}
+              totalPages={auditPg.totalPages}
+              total={auditPg.total}
+              start={auditPg.start}
+              end={auditPg.end}
+              pageSize={auditPg.pageSize}
+              onPageChange={auditPg.setPage}
+              onPageSizeChange={auditPg.setPageSize}
+            />
           </div>
         ))}
 
