@@ -1,0 +1,95 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { opsFetch } from "@/lib/api/ops-api";
+import { useOps, useCan } from "@/components/ops/OpsProvider";
+import { RiskBadge, LoadingState, ErrorState } from "@/components/ops/Badges";
+import type { SafetyQueueItem } from "@/lib/contracts/schemas";
+import { toast } from "sonner";
+
+export default function SafetyPage() {
+  const { ctx } = useOps();
+  const canResolve = useCan("safety.resolve");
+  const qc = useQueryClient();
+
+  const q = useQuery({
+    queryKey: ["safety-queue", ctx.mockForce],
+    queryFn: () => opsFetch<{ items: SafetyQueueItem[] }>("/safety/queue", ctx),
+  });
+
+  const resolveMut = useMutation({
+    mutationFn: (vars: { id: string; decision: "allow" | "block" | "need_more" }) =>
+      opsFetch(`/safety/queue/${vars.id}/resolve`, ctx, {
+        method: "POST",
+        body: JSON.stringify({ decision: vars.decision, note: `Triaged as ${vars.decision}` }),
+      }),
+    onSuccess: (_, v) => {
+      toast.success(`Resolved ${v.id} -> ${v.decision} (no action executed)`);
+      qc.invalidateQueries({ queryKey: ["safety-queue"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-display text-xl font-bold text-ink">Trust &amp; Safety Queue</h1>
+        <p className="text-xs text-ink-muted">
+          Resolving a queue item never executes or approves the underlying user action. Manual Trust Gate override is forbidden.
+        </p>
+      </div>
+
+      {q.isLoading ? (
+        <LoadingState rows={6} />
+      ) : q.isError ? (
+        <ErrorState detail={(q.error as Error).message} onRetry={() => q.refetch()} />
+      ) : (
+        <div className="overflow-x-auto rounded-panel border border-border bg-surface-1">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-surface-2 font-mono text-[11px] uppercase text-ink-muted">
+              <tr className="border-b border-border">
+                <th className="px-3 py-2">ID</th>
+                <th className="px-3 py-2">Tenant</th>
+                <th className="px-3 py-2">Reason</th>
+                <th className="px-3 py-2">Action Type</th>
+                <th className="px-3 py-2">Risk</th>
+                <th className="px-3 py-2">Tainted</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2 text-right">Triage</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(q.data?.items ?? []).slice(0, 25).map((item) => (
+                <tr key={item.id} className="hover:bg-surface-2">
+                  <td className="px-3 py-2 font-mono text-ink">{item.id}</td>
+                  <td className="px-3 py-2 font-mono text-neon">{item.tenantId}</td>
+                  <td className="px-3 py-2 font-mono text-sem-warn">{item.reason}</td>
+                  <td className="px-3 py-2 font-mono text-ink">{item.actionType}</td>
+                  <td className="px-3 py-2"><RiskBadge risk={item.riskLevel} /></td>
+                  <td className="px-3 py-2 font-mono">{item.isTainted ? "YES" : "no"}</td>
+                  <td className="px-3 py-2 font-mono text-ink-muted">{item.status}</td>
+                  <td className="px-3 py-2 text-right">
+                    <div className="inline-flex gap-1">
+                      {(["allow", "block", "need_more"] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          disabled={!canResolve}
+                          title={!canResolve ? "Requires ops_trust" : d}
+                          onClick={() => resolveMut.mutate({ id: item.id, decision: d })}
+                          className="rounded border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-[11px] text-ink hover:border-neon disabled:opacity-40"
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
