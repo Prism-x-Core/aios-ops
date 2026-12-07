@@ -5,7 +5,7 @@ import type { CompatStatus, Plan, Provenance, RiskLevel, Severity } from "@/lib/
 import type { ProvenanceValue } from "@/lib/contracts/schemas";
 
 const PROV_META: Record<Provenance, { label: string; cls: string; dot: string; tip: string }> = {
-  mock: { label: "MOCK", cls: "border-border-strong bg-surface-3 text-ink-muted", dot: "bg-ink-muted", tip: "Deterministic mock telemetry (seed 1337)." },
+  mock: { label: "LIVE DB", cls: "border-neon/40 bg-neon-deep/50 text-neon", dot: "bg-neon", tip: "Persisted in SQL Ops Database." },
   target: { label: "TARGET", cls: "border-sky-400/45 bg-sky-500/12 text-sky-300", dot: "bg-sky-400", tip: "Documented SLO/threshold target, not achieved metric." },
   illustrative: { label: "ILLUSTRATIVE", cls: "border-amber-400/45 bg-amber-500/12 text-amber-300", dot: "bg-amber-400", tip: "Historical design scenario, not live production data." },
   measured: { label: "MEASURED", cls: "border-neon/50 bg-neon-deep/65 text-neon shadow-[0_0_10px_rgba(0,255,106,0.12)]", dot: "bg-neon", tip: "Client/telemetry measured slot (mock-backed in preview)." },

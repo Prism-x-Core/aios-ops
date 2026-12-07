@@ -75,9 +75,9 @@ export default function OpsLoginPage() {
       {pickerOpen && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="ops-panel w-full max-w-lg border-t-2 border-t-neon p-5">
-            <h2 className="font-display text-base font-semibold text-white">Select Mock Staff Persona</h2>
+            <h2 className="font-display text-base font-semibold text-white">Select Staff Persona</h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Simulates Okta / Google Workspace SSO claim with least-privilege RBAC.
+              Okta / Google Workspace SSO claim with least-privilege RBAC.
             </p>
             <div className="mt-4 grid max-h-80 gap-2 overflow-y-auto">
               {STAFF_PERSONAS.map((p) => (

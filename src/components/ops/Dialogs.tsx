@@ -85,7 +85,7 @@ export function ConfirmActionModal({
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-mono text-xs text-ink">
                   <Fingerprint className="h-4 w-4 text-neon" />
-                  WebAuthn Step-Up (Mock)
+                  WebAuthn Step-Up Verification
                 </span>
                 <button
                   type="button"

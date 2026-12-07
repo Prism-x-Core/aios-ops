@@ -440,12 +440,12 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Floating Dev Mock Toolbar */}
+      {/* Floating Ops Console Controls */}
       <div className="fixed bottom-3 left-3 z-40">
         {mockBarOpen ? (
           <div className="w-72 space-y-2.5 rounded-panel border border-neon/40 bg-surface-1 p-3.5 shadow-2xl">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] font-bold text-neon">DEV MOCK TOOLBAR</span>
+              <span className="font-mono text-[11px] font-bold text-neon">OPS CONSOLE CONTROLS</span>
               <button
                 type="button"
                 onClick={() => setMockBarOpen(false)}
@@ -503,13 +503,13 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={async () => {
-                  await opsFetch("/__mock/reset", ctx, { method: "POST" });
-                  toast.success("Mock store reset to seed 1337");
+                  await opsFetch("/db/seed", ctx, { method: "POST" });
+                  toast.success("Ops database re-seeded cleanly");
                   window.location.reload();
                 }}
                 className="ops-btn-secondary h-7 flex-1 font-mono text-[11px]"
               >
-                <RefreshCw className="h-3 w-3" /> Reset Data
+                <RefreshCw className="h-3 w-3" /> Re-seed DB
               </button>
               <span className="flex items-center rounded-ops border border-border px-2 font-mono text-[10px] text-ink-muted">
                 {can(persona.role, "kill_switch.write") ? "SRE+" : "SCOPED"}
@@ -522,7 +522,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMockBarOpen(true)}
             className="rounded-ops border border-neon/40 bg-surface-1 px-2.5 py-1.5 font-mono text-[11px] text-neon shadow-lg hover:bg-surface-2"
           >
-            Mock: {persona.role}
+            Role: {persona.role}
           </button>
         )}
       </div>

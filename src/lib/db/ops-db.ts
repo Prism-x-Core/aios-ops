@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { createSeedData, type OpsStoreData } from "@/lib/api/mock/seed";
+import { createSeedData, type OpsStoreData } from "@/lib/db/seed-data";
 import type { OpsAuditEntry } from "@/lib/contracts/schemas";
 
 const require = createRequire(import.meta.url);

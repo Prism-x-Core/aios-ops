@@ -45,7 +45,7 @@ export function DataTable<T>({
     const keys = columns.map((c) => String(c.id ?? (c as { accessorKey?: string }).accessorKey ?? "col"));
     const header = [...keys, "provenance"].join(",");
     const lines = data.map((row) =>
-      [...keys.map((k) => JSON.stringify((row as Record<string, unknown>)[k] ?? "")), "mock"].join(",")
+      [...keys.map((k) => JSON.stringify((row as Record<string, unknown>)[k] ?? "")), "db"].join(",")
     );
     const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);

@@ -122,7 +122,7 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
   }
 
   if (ctx.mockForce === "error") {
-    return problem(503, "Simulated Upstream Error", "Dev Mock Toolbar forced error mode.", subPath);
+    return problem(503, "Simulated Upstream Error", "Forced 503 state from Ops Console Controls.", subPath);
   }
 
   await ensureDbReady();
@@ -134,11 +134,11 @@ export async function handleOpsRequest(req: NextRequest, path: string[]) {
       counts: await getTableCounts(),
     });
   }
-  if (method === "POST" && (subPath === "/__mock/reset" || subPath === "/db/seed")) {
+  if (method === "POST" && subPath === "/db/seed") {
     const counts = await seedOpsDb({ reset: true });
     return NextResponse.json({ ok: true, driver: getDbDriver(), counts });
   }
-  if (method === "POST" && subPath === "/__mock/retention-spike") {
+  if (method === "POST" && subPath === "/db/retention-spike") {
     const cur = await dbGetMeta<number>("retentionAlertCount", 0);
     const next = cur > 0 ? 0 : 3;
     await dbSetMeta("retentionAlertCount", next);

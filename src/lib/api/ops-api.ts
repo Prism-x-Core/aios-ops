@@ -27,8 +27,7 @@ export async function opsFetch<T>(
   ctx: OpsRequestContext,
   init?: RequestInit
 ): Promise<T> {
-  const mode = process.env.NEXT_PUBLIC_OPS_API_MODE ?? "mock";
-  const base = mode === "http" ? (process.env.NEXT_PUBLIC_OPS_API_BASE ?? "") : "";
+  const base = process.env.NEXT_PUBLIC_OPS_API_BASE ?? "";
   const url = `${base}/v2/ops${path.startsWith("/") ? path : `/${path}`}`;
 
   const headers = new Headers(init?.headers);

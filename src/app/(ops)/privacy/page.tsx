@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   });
 
   const spikeMut = useMutation({
-    mutationFn: () => opsFetch("/__mock/retention-spike", ctx, { method: "POST" }),
+    mutationFn: () => opsFetch("/db/retention-spike", ctx, { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["privacy-deletes"] }),
   });
 
