@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fingerprint, Lock, ShieldCheck } from "lucide-react";
 import { STAFF_PERSONAS } from "@/lib/rbac/roles";
 import { useOps } from "@/components/ops/OpsProvider";
+import { PrismOpsLogo } from "@/components/ops/PrismOpsLogo";
 
 export default function OpsLoginPage() {
   const router = useRouter();
@@ -25,16 +26,16 @@ export default function OpsLoginPage() {
       </svg>
 
       <div className="ops-panel relative z-10 w-full max-w-md space-y-6 border-t-2 border-t-neon p-7">
-        <div className="space-y-1.5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-neon">
-            INTERNAL CONTROL PLANE
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-[0.14em] text-white">
-            PRISM<span className="text-neon">X</span> · OPS
-          </h1>
-          <p className="text-xs text-ink-muted">
-            Surface 3 Fleet Operations — No customer sign-up or impersonation.
-          </p>
+        <div className="space-y-3">
+          <PrismOpsLogo size="lg" asLink={false} />
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-neon">
+              INTERNAL CONTROL PLANE
+            </p>
+            <p className="text-xs text-ink-muted">
+              Surface 3 Fleet Operations — No customer sign-up or impersonation.
+            </p>
+          </div>
         </div>
 
         <div className="rounded-ops border border-sem-warn/40 bg-sem-warn/10 p-3 text-xs text-sem-warn">

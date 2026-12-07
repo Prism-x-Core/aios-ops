@@ -18,6 +18,10 @@
 html,
 body {
   background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 75% 40% at 55% -10%, rgba(0, 255, 106, 0.055), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 10% 100%, rgba(0, 255, 106, 0.025), transparent 70%);
+  background-attachment: fixed;
   color: var(--text);
   font-size: 13px;
   line-height: 1.5;

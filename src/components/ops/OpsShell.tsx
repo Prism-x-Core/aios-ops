@@ -36,6 +36,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useOps } from "./OpsProvider";
+import { PrismOpsLogo } from "./PrismOpsLogo";
 import { STAFF_PERSONAS, can } from "@/lib/rbac/roles";
 import { opsFetch } from "@/lib/api/ops-api";
 import { toast } from "sonner";
@@ -155,30 +156,8 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
-      {/* Permanent MOCK DATA thin strip */}
-      <div className="flex h-6 items-center justify-between border-b border-neon/25 bg-[#07130C] px-4 font-mono text-[11px] text-neon">
-        <span className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-neon" />
-          MOCK DATA · Surface 3 · Internal · not for customers
-        </span>
-        <span className="hidden text-ink-muted sm:inline">
-          {persona.name} ({persona.role}) · {region.toUpperCase()} · {density}
-        </span>
-      </div>
-
-      {/* Global Incident & Stale Banners */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-500/35 bg-orange-950/30 px-4 py-1.5 text-xs text-orange-200">
-        <span className="flex items-center gap-2 font-mono">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-orange-400" />
-          ACTIVE SEV2: INC-1042 — Provider outage on cloud.frontier slot (cloud_tier3 kill switch ON)
-        </span>
-        <Link href="/incidents/INC-1042" className="font-mono text-xs text-orange-300 hover:underline">
-          Open INC-1042 →
-        </Link>
-      </div>
-
       {mockForce === "stale" && (
-        <div className="border-b border-sem-warn/50 bg-sem-warn/15 px-4 py-1 font-mono text-xs text-sem-warn">
+        <div className="border-b border-sem-warn/50 bg-sem-warn/15 px-5 py-1.5 font-mono text-xs text-sem-warn">
           STALE DATA (&gt;60 s): Polling degraded in simulated stale mode.
         </div>
       )}
@@ -186,19 +165,12 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1">
         {/* Left Sidebar */}
         <aside
-          className={`flex shrink-0 flex-col border-r border-border-strong bg-[#090F0B] shadow-[4px_0_24px_rgba(0,0,0,0.45)] transition-all duration-150 ${
-            collapsed ? "w-14" : "w-64"
+          className={`flex shrink-0 flex-col border-r border-border-strong bg-[#080E0A] shadow-[4px_0_24px_rgba(0,0,0,0.48)] transition-all duration-150 ${
+            collapsed ? "w-16" : "w-64"
           }`}
         >
-          <div className="flex h-13 items-center justify-between border-b border-border-strong bg-surface-2 px-3.5 py-2.5">
-            {!collapsed && (
-              <Link href="/" className="flex items-center gap-2 font-display text-sm font-bold tracking-[0.14em] text-white">
-                <span className="h-2 w-2 rounded-full bg-neon shadow-[0_0_8px_#00FF6A]" />
-                <span>
-                  PRISM<span className="text-neon">X</span> · OPS
-                </span>
-              </Link>
-            )}
+          <div className="flex h-14 items-center justify-between border-b border-border-strong bg-surface-2 px-3.5">
+            <PrismOpsLogo compact={collapsed} size="sm" />
             <button
               type="button"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -276,12 +248,12 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Header */}
-          <header className="sticky top-0 z-30 flex min-h-[52px] flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-[#0A110D]/95 px-5 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.42)] backdrop-blur-md">
-            <div className="flex items-center gap-3">
+          <header className="sticky top-0 z-30 flex min-h-[56px] flex-wrap items-center justify-between gap-3 border-b border-border-strong bg-[#09100C]/95 px-5 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.42)] backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="hidden items-center gap-1.5 font-mono text-xs text-ink-muted md:flex">
                 <span>OPS</span>
                 <span className="text-ink-faint">/</span>
-                <span className="rounded border border-border bg-surface-2 px-2 py-0.5 font-medium text-white">
+                <span className="rounded border border-border-strong bg-surface-2 px-2.5 py-0.5 font-medium text-white">
                   {activeRoute?.label ?? "Detail"}
                 </span>
               </div>
@@ -322,7 +294,26 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                title="Mock Data · Surface 3 · Internal · not for customers"
+                className="hidden items-center gap-1.5 rounded-ops border border-neon/35 bg-neon/10 px-2.5 py-1 font-mono text-[11px] font-medium text-neon xl:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-neon" />
+                MOCK · S3
+              </span>
+
+              <Link
+                href="/incidents/INC-1042"
+                title="Provider outage on cloud.frontier slot (cloud_tier3 kill switch ON)"
+                className="inline-flex h-8 items-center gap-2 rounded-ops border border-orange-500/45 bg-orange-950/50 px-2.5 font-mono text-[11px] text-orange-200 transition-colors hover:border-orange-400 hover:bg-orange-950/70"
+              >
+                <span className="h-2 w-2 animate-pulse rounded-full bg-orange-400" />
+                <span className="font-semibold text-orange-300">SEV2</span>
+                <span className="hidden sm:inline">INC-1042</span>
+                <span className="text-orange-300">→</span>
+              </Link>
+
               {editingTicket ? (
                 <form
                   onSubmit={(e) => {
