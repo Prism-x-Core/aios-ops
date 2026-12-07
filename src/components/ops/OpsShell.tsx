@@ -186,13 +186,14 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1">
         {/* Left Sidebar */}
         <aside
-          className={`flex shrink-0 flex-col border-r border-border bg-surface-1 transition-all duration-150 ${
+          className={`flex shrink-0 flex-col border-r border-border-strong bg-[#090F0B] shadow-[4px_0_24px_rgba(0,0,0,0.45)] transition-all duration-150 ${
             collapsed ? "w-14" : "w-64"
           }`}
         >
-          <div className="flex h-12 items-center justify-between border-b border-border px-3">
+          <div className="flex h-13 items-center justify-between border-b border-border-strong bg-surface-2 px-3.5 py-2.5">
             {!collapsed && (
               <Link href="/" className="flex items-center gap-2 font-display text-sm font-bold tracking-[0.14em] text-white">
+                <span className="h-2 w-2 rounded-full bg-neon shadow-[0_0_8px_#00FF6A]" />
                 <span>
                   PRISM<span className="text-neon">X</span> · OPS
                 </span>
@@ -202,7 +203,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               type="button"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={() => setCollapsed((v) => !v)}
-              className="rounded-ops p-1 text-ink-muted hover:bg-surface-2 hover:text-ink"
+              className="rounded-ops border border-border-strong bg-surface-1 p-1 text-ink-muted transition-colors hover:border-neon/50 hover:bg-surface-3 hover:text-white"
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
@@ -210,9 +211,9 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
 
           <nav aria-label="Ops sidebar" className="flex-1 space-y-4 overflow-y-auto p-2.5">
             {NAV_GROUPS.map((g) => (
-              <div key={g.group}>
+              <div key={g.group} className="space-y-1">
                 {!collapsed && (
-                  <p className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                  <p className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                     {g.group}
                   </p>
                 )}
@@ -226,20 +227,20 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                         key={item.href}
                         href={item.href}
                         title={item.label}
-                        className={`flex items-center justify-between rounded-ops px-2.5 py-1.5 text-xs transition-colors ${
+                        className={`flex items-center justify-between rounded-ops px-2.5 py-2 text-xs transition-all ${
                           active
-                            ? "border-l-2 border-l-neon bg-surface-3 font-semibold text-white"
-                            : "text-ink-muted hover:bg-surface-2 hover:text-ink"
-                        } ${item.locked ? "opacity-55" : ""}`}
+                            ? "border-l-2 border-l-neon bg-neon/10 font-semibold text-white shadow-[inset_0_0_0_1px_rgba(0,255,106,0.2)]"
+                            : "text-ink-muted hover:bg-surface-2 hover:text-white"
+                        } ${item.locked ? "opacity-60" : ""}`}
                       >
                         <span className="flex items-center gap-2.5 truncate">
-                          <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-neon" : ""}`} />
+                          <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-neon" : "text-ink-muted"}`} />
                           {!collapsed && <span className="truncate">{item.label}</span>}
                         </span>
                         {!collapsed && (
                           <span
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                              active ? "bg-neon-deep/80 text-neon" : "bg-surface-2 text-ink-faint"
+                              active ? "bg-neon-deep text-neon" : "border border-border bg-surface-1 text-ink-faint"
                             }`}
                           >
                             {item.phase}
@@ -254,16 +255,16 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           {!collapsed && (
-            <div className="border-t border-border bg-surface-2/50 p-3">
-              <div className="flex items-center justify-between gap-2">
+            <div className="border-t border-border-strong bg-surface-2 p-3">
+              <div className="flex items-center justify-between gap-2 rounded-ops border border-border bg-surface-1 px-2.5 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-white">{persona.name}</p>
+                  <p className="truncate text-xs font-semibold text-white">{persona.name}</p>
                   <p className="truncate font-mono text-[10px] text-neon">{persona.role}</p>
                 </div>
                 <Link
                   href="/login"
                   title="Switch persona / Sign out"
-                  className="rounded-ops border border-border-strong bg-surface-1 p-1.5 text-ink-muted hover:border-neon/50 hover:text-ink"
+                  className="rounded-ops border border-border-strong bg-surface-2 p-1.5 text-ink-muted transition-colors hover:border-neon/60 hover:text-white"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </Link>
@@ -275,18 +276,20 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Header */}
-          <header className="sticky top-0 z-30 flex h-12 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-1/95 px-4 backdrop-blur-sm">
+          <header className="sticky top-0 z-30 flex min-h-[52px] flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-[#0A110D]/95 px-5 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.42)] backdrop-blur-md">
             <div className="flex items-center gap-3">
               <div className="hidden items-center gap-1.5 font-mono text-xs text-ink-muted md:flex">
                 <span>OPS</span>
-                <span>/</span>
-                <span className="text-white">{activeRoute?.label ?? "Detail"}</span>
+                <span className="text-ink-faint">/</span>
+                <span className="rounded border border-border bg-surface-2 px-2 py-0.5 font-medium text-white">
+                  {activeRoute?.label ?? "Detail"}
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="flex h-8 items-center gap-2 rounded-ops border border-border-strong bg-surface-2 px-2.5 text-xs text-ink-muted transition-colors hover:border-neon/50 hover:text-ink"
+                className="flex h-8 items-center gap-2 rounded-ops border border-border-strong bg-surface-2 px-3 text-xs text-ink-muted shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] transition-colors hover:border-neon/60 hover:text-white"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Search or jump…</span>
@@ -357,6 +360,30 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
 
           {/* Main Workspace */}
           <main className="mx-auto w-full max-w-[1600px] flex-1 p-5 sm:p-6">{children}</main>
+
+          {/* Ops Status Footer */}
+          <footer className="border-t border-border-strong bg-[#090F0B] px-5 py-2.5 pr-28 font-mono text-[11px] text-ink-muted">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-semibold text-white">
+                  PRISM<span className="text-neon">X</span> · OPS
+                </span>
+                <span className="text-ink-faint">|</span>
+                <span>@aios/contracts 0.4.2</span>
+                <span className="text-ink-faint">|</span>
+                <span className="text-neon">MODE: MOCK</span>
+                <span className="text-ink-faint">|</span>
+                <span>REGION: {region.toUpperCase()}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-ink-faint">
+                <span>Ctrl+K Command Palette</span>
+                <span>·</span>
+                <span className="text-ink-muted">
+                  Staff: {persona.name} ({persona.role})
+                </span>
+              </div>
+            </div>
+          </footer>
         </div>
       </div>
 

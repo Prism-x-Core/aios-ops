@@ -37,26 +37,26 @@ export function KpiTile({
 }) {
   return (
     <div
-      className={`flex h-full flex-col justify-between rounded-panel border border-t-2 p-3.5 transition-colors ${
+      className={`flex h-full flex-col justify-between rounded-panel border border-t-2 p-4 shadow-[0_4px_18px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all ${
         alert
-          ? "border-sem-danger/60 border-t-sem-danger bg-sem-danger/10"
+          ? "border-sem-danger/75 border-t-sem-danger bg-sem-danger/12"
           : metric.provenance === "illustrative"
-            ? "border-border border-t-sem-warn/70 bg-surface-1 hover:border-border-strong"
-            : "border-border border-t-neon/60 bg-surface-1 hover:border-border-strong"
+            ? "border-border-strong border-t-sem-warn bg-surface-1 hover:border-sem-warn/55 hover:bg-surface-2"
+            : "border-border-strong border-t-neon bg-surface-1 hover:border-neon/55 hover:bg-surface-2"
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium leading-snug text-ink-muted">{label}</span>
         <ProvenanceBadge provenance={metric.provenance} />
       </div>
-      <div className="mt-2.5 flex items-baseline justify-between gap-2">
-        <span className="font-mono text-xl font-semibold tabular-nums text-white">
+      <div className="mt-3 flex items-baseline justify-between gap-2">
+        <span className="font-mono text-2xl font-semibold tabular-nums tracking-tight text-white">
           {metric.value}
           <span className="ml-1 text-xs font-normal text-ink-muted">{metric.unit}</span>
         </span>
-        {delta && <span className="font-mono text-[11px] text-ink-muted">{delta}</span>}
+        {delta && <span className="font-mono text-[11px] font-medium text-ink-muted">{delta}</span>}
       </div>
-      <div className="mt-2 min-h-[16px] font-mono text-[11px]">
+      <div className="mt-2.5 min-h-[16px] border-t border-border pt-2 font-mono text-[11px]">
         {metric.target !== undefined ? (
           <span className="text-sem-info">
             TARGET {metric.targetOp ?? ""} {metric.target} {metric.unit}
