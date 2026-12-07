@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
@@ -103,7 +103,8 @@ export function OpsProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <NuqsAdapter>
+    <Suspense fallback={null}>
+      <NuqsAdapter>
       <QueryClientProvider client={queryClient}>
         <OpsContext.Provider
           value={{
@@ -134,6 +135,7 @@ export function OpsProvider({ children }: { children: React.ReactNode }) {
         </OpsContext.Provider>
       </QueryClientProvider>
     </NuqsAdapter>
+    </Suspense>
   );
 }
 
