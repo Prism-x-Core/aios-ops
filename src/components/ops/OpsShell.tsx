@@ -156,12 +156,6 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
-      {mockForce === "stale" && (
-        <div className="border-b border-sem-warn/50 bg-sem-warn/15 px-5 py-1.5 font-mono text-xs text-sem-warn">
-          STALE DATA (&gt;60 s): Polling degraded in simulated stale mode.
-        </div>
-      )}
-
       <div className="flex flex-1">
         {/* Left Sidebar */}
         <aside
@@ -471,33 +465,17 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <div>
-                <label className="block font-mono text-[10px] text-ink-muted">Force State</label>
-                <select
-                  value={mockForce}
-                  onChange={(e) => setMockForce(e.target.value as typeof mockForce)}
-                  className="ops-select mt-1 h-7 w-full px-1.5 text-[11px]"
-                >
-                  <option value="">normal</option>
-                  <option value="slow">slow (1.4s)</option>
-                  <option value="error">error (503)</option>
-                  <option value="empty">empty</option>
-                  <option value="stale">stale (&gt;60s)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] text-ink-muted">Table Density</label>
-                <select
-                  value={density}
-                  onChange={(e) => setDensity(e.target.value as typeof density)}
-                  className="ops-select mt-1 h-7 w-full px-1.5 text-[11px]"
-                >
-                  <option value="compact">compact (28px)</option>
-                  <option value="default">default (32px)</option>
-                  <option value="comfortable">comfortable (40px)</option>
-                </select>
-              </div>
+            <div>
+              <label className="block font-mono text-[10px] text-ink-muted">Table Density</label>
+              <select
+                value={density}
+                onChange={(e) => setDensity(e.target.value as typeof density)}
+                className="ops-select mt-1 h-7 w-full px-1.5 text-[11px]"
+              >
+                <option value="compact">compact (28px)</option>
+                <option value="default">default (32px)</option>
+                <option value="comfortable">comfortable (40px)</option>
+              </select>
             </div>
             <div className="flex gap-1.5 pt-1">
               <button

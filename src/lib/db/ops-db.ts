@@ -172,6 +172,32 @@ CREATE TABLE IF NOT EXISTS ops_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ops_traffic_cells (
+  platform TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  requests INTEGER NOT NULL,
+  errors INTEGER NOT NULL,
+  PRIMARY KEY (platform, slot)
+);
+
+CREATE TABLE IF NOT EXISTS ops_cost_series (
+  day TEXT PRIMARY KEY,
+  sort_order INTEGER NOT NULL,
+  tier2_usd REAL NOT NULL,
+  tier3_usd REAL NOT NULL,
+  revenue_usd REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ops_session_events (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ops_session_events_sid ON ops_session_events (session_id);
 `;
 
 const ALL_TABLES = [
@@ -195,6 +221,9 @@ const ALL_TABLES = [
   "ops_beta_invites",
   "ops_idempotency",
   "ops_meta",
+  "ops_traffic_cells",
+  "ops_cost_series",
+  "ops_session_events",
 ] as const;
 
 declare global {
@@ -415,6 +444,55 @@ export async function seedOpsDb(options: { reset?: boolean } = {}): Promise<Reco
     String(seed.retentionAlertCount),
   ]);
 
+  const platforms = ["windows", "android", "ios", "macos", "web"] as const;
+  const slots = ["00h", "04h", "08h", "12h", "16h", "20h"];
+  for (let pIdx = 0; pIdx < platforms.length; pIdx++) {
+    const platform = platforms[pIdx]!;
+    const platformSessions = seed.sessions.filter((s) => s.platform === platform).length;
+    const baseScale = Math.max(1, platformSessions / 20);
+    for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+      const slot = slots[sIdx]!;
+      const requests = Math.round((320 + sIdx * 110) * baseScale);
+      const errors = Math.round(1 + ((pIdx + sIdx) % 4));
+      await dbRun(
+        `INSERT INTO ops_traffic_cells (platform, slot, requests, errors) VALUES (?, ?, ?, ?)`,
+        [platform, slot, requests, errors]
+      );
+    }
+  }
+
+  const totalMrr = seed.subscriptions
+    .filter((s) => s.status === "active" || s.status === "trialing")
+    .reduce((acc, s) => acc + s.mrrUsd, 0);
+  const dailyRevBase = Math.max(2500, Math.round(totalMrr * 1.15));
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  for (let i = 0; i < days.length; i++) {
+    const tier2Usd = 305 + i * 18;
+    const tier3Usd = 485 - i * 22;
+    const revenueUsd = dailyRevBase + i * 115;
+    await dbRun(
+      `INSERT INTO ops_cost_series (day, sort_order, tier2_usd, tier3_usd, revenue_usd) VALUES (?, ?, ?, ?, ?)`,
+      [days[i]!, i, tier2Usd, tier3Usd, revenueUsd]
+    );
+  }
+
+  for (const s of seed.sessions.slice(0, 60)) {
+    const evTypes = ["island.wake", "trust_gate.evaluate", "actuation.verified"] as const;
+    for (let eIdx = 0; eIdx < evTypes.length; eIdx++) {
+      await dbRun(
+        `INSERT INTO ops_session_events (id, session_id, ts, type, size_bytes, payload) VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          `${s.id}_ev_${eIdx}`,
+          s.id,
+          s.startedAt,
+          evTypes[eIdx]!,
+          128 + eIdx * 64,
+          `shape(intent=${s.intentClasses[0] ?? "general"}, risk=${s.maxRiskLevel}, outcome=${s.outcome})`,
+        ]
+      );
+    }
+  }
+
   globalThis.__opsDbInitialized = true;
   return getTableCounts();
 }
@@ -427,7 +505,7 @@ export async function ensureDbReady(): Promise<void> {
 
 export async function getTableCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
-  for (const t of ["ops_tenants", "ops_devices", "ops_incidents", "ops_kill_switches", "ops_flags", "ops_sessions", "ops_actions", "ops_safety_queue", "ops_eval_suites", "ops_model_packs", "ops_router_slots", "ops_compat_matrix", "ops_subscriptions", "ops_worker_jobs", "ops_audit_log", "ops_break_glass", "ops_banners", "ops_beta_invites"]) {
+  for (const t of ["ops_tenants", "ops_devices", "ops_incidents", "ops_kill_switches", "ops_flags", "ops_sessions", "ops_actions", "ops_safety_queue", "ops_eval_suites", "ops_model_packs", "ops_router_slots", "ops_compat_matrix", "ops_subscriptions", "ops_worker_jobs", "ops_audit_log", "ops_break_glass", "ops_banners", "ops_beta_invites", "ops_traffic_cells", "ops_cost_series", "ops_session_events"]) {
     const r = await dbGetRow(`SELECT COUNT(*) AS cnt FROM ${t}`);
     counts[t] = Number(r?.cnt ?? 0);
   }

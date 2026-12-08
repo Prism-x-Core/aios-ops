@@ -51,7 +51,8 @@ describe("PRISMX Ops API router (/v2/ops/*)", () => {
     expect(slo.status).toBe(200);
     const sj = await slo.json();
     expect(sj.window).toBe("1h");
-    expect(sj.apiP95Ms.value).toBe(194);
+    expect(sj.apiP95Ms.value).toBeGreaterThan(0);
+    expect(sj.apiP95Ms.provenance).toBe("measured");
 
     const heat = await makeReq("/traffic/heatmap");
     expect(heat.status).toBe(200);
@@ -271,7 +272,7 @@ describe("PRISMX Ops API router (/v2/ops/*)", () => {
     expect((await replay.json()).status).toBe("running");
   });
 
-  it("enforces EV-U01 copy lint on banners/GTM and supports mock mode flags", async () => {
+  it("enforces EV-U01 copy lint on banners/GTM and serves DB-backed telemetry & status", async () => {
     const badBanner = await makeReq("/banners", {
       method: "POST",
       role: "ops_support",
@@ -293,11 +294,23 @@ describe("PRISMX Ops API router (/v2/ops/*)", () => {
     });
     expect(gtmInvite.status).toBe(201);
 
-    const emptyRes = await makeReq("/incidents", { mockForce: "empty" });
-    expect(emptyRes.status).toBe(200);
-    expect((await emptyRes.json()).items).toEqual([]);
+    const dbStatus = await makeReq("/db/status");
+    expect(dbStatus.status).toBe(200);
+    const dbJson = await dbStatus.json();
+    expect(dbJson.driver).toBe("sqlite");
+    expect(dbJson.counts.ops_traffic_cells).toBe(30);
+    expect(dbJson.counts.ops_cost_series).toBe(5);
+    expect(dbJson.counts.ops_session_events).toBeGreaterThanOrEqual(60);
 
-    const errRes = await makeReq("/incidents", { mockForce: "error" });
-    expect(errRes.status).toBe(503);
+    const costRes = await makeReq("/cost/summary");
+    expect(costRes.status).toBe(200);
+    const costJson = await costRes.json();
+    expect(costJson.grossMarginPct.provenance).toBe("measured");
+    expect(costJson.series.length).toBe(5);
+
+    const sloRes = await makeReq("/slo?window=24h");
+    expect(sloRes.status).toBe(200);
+    const sloJson = await sloRes.json();
+    expect(sloJson.edgeOffloadPct.provenance).toBe("measured");
   });
 });
